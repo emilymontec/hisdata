@@ -7,6 +7,7 @@ import {
   validateAndPublish,
 } from '../services/laboratory';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function LaboratoryPage() {
   const { user } = useAuth();
@@ -67,10 +68,13 @@ export function LaboratoryPage() {
 
   return (
     <div>
-      <h1>Laboratorio clínico</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas).
-      </p>
+      <PageHeader
+        eyebrow="Apoyo diagnóstico y terapéutico"
+        eyebrowIcon="flask"
+        title="Laboratorio clínico"
+        description="Seguimiento de solicitudes, muestras y resultados de laboratorio."
+        notice="Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas)."
+      />
 
       <form className="toolbar" onSubmit={handleLoad}>
         <div className="field">
@@ -84,7 +88,7 @@ export function LaboratoryPage() {
 
       {request && (
         <div className="card section-gap">
-          <p>Estado actual: <span className="badge">{request.status}</span></p>
+          <p>Estado actual: <span className={`badge ${request.status === 'PENDING' ? 'badge-warning' : request.status === 'RESULT_REGISTERED' ? 'badge-primary' : 'badge-success'}`}>{request.status}</span></p>
 
           {request.status === 'PENDING' && (
             <button className="btn-secondary" onClick={handleSample}>Registrar toma de muestra</button>

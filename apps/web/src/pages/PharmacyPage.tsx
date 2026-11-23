@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Medication, addStock, createMedication, listCatalog } from '../services/pharmacy';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function PharmacyPage() {
   const [catalog, setCatalog] = useState<Medication[]>([]);
@@ -49,11 +50,13 @@ export function PharmacyPage() {
 
   return (
     <div>
-      <h1>Farmacia</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — cubre catálogo e ingreso de stock. La dispensación (descuento FIFO por
-        vencimiento, ya implementada en el backend) aún no tiene pantalla propia.
-      </p>
+      <PageHeader
+        eyebrow="Apoyo diagnóstico y terapéutico"
+        eyebrowIcon="capsule"
+        title="Farmacia"
+        description="Catálogo de medicamentos e inventario farmacéutico."
+        notice="Interfaz provisional — cubre catálogo e ingreso de stock. La dispensación (descuento FIFO por vencimiento, ya implementada en el backend) aún no tiene pantalla propia."
+      />
 
       <form className="card" onSubmit={handleCreateMedication} style={{ maxWidth: 480 }}>
         <h2>Nuevo medicamento</h2>

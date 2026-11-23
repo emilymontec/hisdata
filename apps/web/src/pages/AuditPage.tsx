@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { AuditLogEntry, listAuditLogs } from '../services/audit';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function AuditPage() {
   const { user } = useAuth();
@@ -29,16 +31,25 @@ export function AuditPage() {
   if (!allowed) {
     return (
       <div>
-        <h1>Auditoría</h1>
-        <p>Esta sección está restringida a los roles Auditor y Administrador.</p>
+        <PageHeader eyebrow="Administración" eyebrowIcon="shield" title="Auditoría" />
+        <EmptyState
+          icon="shield"
+          title="Acceso restringido"
+          description="Esta sección está restringida a los roles Auditor y Administrador."
+        />
       </div>
     );
   }
 
   return (
     <div>
-      <h1>Auditoría y seguridad</h1>
-      <p className="provisional-notice">Interfaz provisional — consulta de solo lectura.</p>
+      <PageHeader
+        eyebrow="Administración"
+        eyebrowIcon="shield"
+        title="Auditoría y seguridad"
+        description="Trazabilidad de accesos y acciones sensibles sobre entidades del sistema."
+        notice="Interfaz provisional — consulta de solo lectura."
+      />
 
       <form
         className="toolbar"
@@ -57,22 +68,27 @@ export function AuditPage() {
 
       {error && <p className="error-text">{error}</p>}
 
-      <table className="simple-table section-gap">
-        <thead>
-          <tr><th>Acción</th><th>Entidad</th><th>Actor</th><th>Fecha</th></tr>
-        </thead>
-        <tbody>
-          {logs.map((l) => (
-            <tr key={l.id}>
-              <td>{l.action}</td>
-              <td>{l.entityType ? `${l.entityType} · ${l.entityId}` : '—'}</td>
-              <td>{l.actorUserId ?? '—'}</td>
-              <td>{new Date(l.createdAt).toLocaleString('es-CO')}</td>
-            </tr>
-          ))}
-          {logs.length === 0 && <tr><td colSpan={4}>Sin registros.</td></tr>}
-        </tbody>
-      </table>
+      {logs.length > 0 ? (
+        <table className="simple-table section-gap">
+          <thead>
+            <tr><th>Acción</th><th>Entidad</th><th>Actor</th><th>Fecha</th></tr>
+          </thead>
+          <tbody>
+            {logs.map((l) => (
+              <tr key={l.id}>
+                <td>{l.action}</td>
+                <td>{l.entityType ? `${l.entityType} · ${l.entityId}` : '—'}</td>
+                <td>{l.actorUserId ?? '—'}</td>
+                <td>{new Date(l.createdAt).toLocaleString('es-CO')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="section-gap">
+          <EmptyState icon="shield" title="Sin registros" description="No hay registros de auditoría para los filtros aplicados." />
+        </div>
+      )}
     </div>
   );
 }

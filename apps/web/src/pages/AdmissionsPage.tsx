@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { PatientPicker } from '../components/PatientPicker';
+import { PageHeader } from '../components/ui/PageHeader';
 import { Ward, bedAvailability, createAdmission } from '../services/admissions';
 import { Patient } from '../services/patients';
 
@@ -36,11 +37,13 @@ export function AdmissionsPage() {
 
   return (
     <div>
-      <h1>Admisiones, traslados y egresos</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — no incluye todavía pantallas de traslado ni egreso (disponibles en el
-        backend: ver `PATCH /admissions/:id/traslado` y `/egreso`).
-      </p>
+      <PageHeader
+        eyebrow="Atención clínica"
+        eyebrowIcon="bed"
+        title="Admisiones, traslados y egresos"
+        description="Registro de ingresos y consulta de disponibilidad de camas por pabellón."
+        notice="Interfaz provisional — no incluye todavía pantallas de traslado ni egreso (disponibles en el backend: PATCH /admissions/:id/traslado y /egreso)."
+      />
 
       <PatientPicker onSelect={setPatient} selected={patient} />
 
@@ -48,7 +51,7 @@ export function AdmissionsPage() {
         <form className="card section-gap" onSubmit={handleAdmit} style={{ maxWidth: 480 }}>
           <h2>Registrar ingreso</h2>
           {error && <p className="error-text">{error}</p>}
-          {success && <p style={{ color: 'var(--color-primary)' }}>{success}</p>}
+          {success && <p className="success-text">{success}</p>}
           <div className="field">
             <label htmlFor="bed">Cama (opcional)</label>
             <select id="bed" value={selectedBedId} onChange={(e) => setSelectedBedId(e.target.value)}>
@@ -74,7 +77,11 @@ export function AdmissionsPage() {
             <h3>{w.name}</h3>
             <p>
               {w.beds.map((b) => (
-                <span key={b.id} className="badge" style={{ marginRight: '0.4rem' }}>
+                <span
+                  key={b.id}
+                  className={`badge ${b.isOccupied ? 'badge-danger' : 'badge-success'}`}
+                  style={{ marginRight: '0.4rem' }}
+                >
                   {b.code}: {b.isOccupied ? 'ocupada' : 'libre'}
                 </span>
               ))}

@@ -8,6 +8,7 @@ import {
 } from '../services/clinicalRecord';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function ClinicalRecordPage() {
   const { user } = useAuth();
@@ -57,11 +58,13 @@ export function ClinicalRecordPage() {
 
   return (
     <div>
-      <h1>Historia clínica</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — toda lectura de este módulo queda registrada en auditoría, como
-        exige el diseño del backend.
-      </p>
+      <PageHeader
+        eyebrow="Atención clínica"
+        eyebrowIcon="file-text"
+        title="Historia clínica"
+        description="Notas clínicas y diagnósticos asociados al paciente, con trazabilidad de accesos."
+        notice="Interfaz provisional — toda lectura de este módulo queda registrada en auditoría, como exige el diseño del backend."
+      />
 
       <PatientPicker onSelect={loadRecord} selected={patient} />
 
@@ -73,7 +76,7 @@ export function ClinicalRecordPage() {
             <h2>Notas clínicas</h2>
             {record.notes.length === 0 && <p>Sin notas registradas todavía.</p>}
             {record.notes.map((n) => (
-              <p key={n.id} style={{ borderBottom: '1px solid var(--color-line)', paddingBottom: '0.5rem' }}>
+              <p key={n.id} style={{ borderBottom: '1px solid var(--color-border-subtle)', paddingBottom: '0.5rem' }}>
                 {n.content}
                 <br />
                 <span className="badge">{new Date(n.createdAt).toLocaleString('es-CO')}</span>
@@ -101,7 +104,7 @@ export function ClinicalRecordPage() {
             {record.diagnoses.map((d) => (
               <p key={d.id}>
                 {d.description}{' '}
-                {d.code && <span className="badge">{d.codeSystem ?? 'código'}: {d.code}</span>}
+                {d.code && <span className="badge badge-primary">{d.codeSystem ?? 'código'}: {d.code}</span>}
               </p>
             ))}
 

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Patient, searchPatients } from '../services/patients';
+import { Icon } from './ui/Icon';
+import { EmptyState } from './ui/EmptyState';
 
 interface Props {
   onSelect: (patient: Patient) => void;
@@ -14,6 +16,7 @@ export function PatientPicker({ onSelect, selected }: Props) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
 
   async function handleSearch() {
     if (!query.trim()) return;
@@ -21,6 +24,7 @@ export function PatientPicker({ onSelect, selected }: Props) {
     try {
       const data = await searchPatients(query.trim());
       setResults(data);
+      setSearched(true);
     } finally {
       setLoading(false);
     }
@@ -39,15 +43,19 @@ export function PatientPicker({ onSelect, selected }: Props) {
           />
         </div>
         <button type="button" className="btn-secondary" onClick={handleSearch} disabled={loading}>
+          <Icon name="search" size={14} />
           {loading ? 'Buscando…' : 'Buscar'}
         </button>
       </div>
 
       {selected && (
-        <p>
-          Seleccionado: <strong>{selected.firstName} {selected.lastName}</strong>{' '}
-          <span className="badge">{selected.documentType} {selected.documentNumber}</span>
-        </p>
+        <div className="callout callout-success">
+          <Icon name="check-circle" size={17} />
+          <span>
+            Paciente seleccionado: <strong>{selected.firstName} {selected.lastName}</strong>{' '}
+            <span className="badge badge-primary">{selected.documentType} {selected.documentNumber}</span>
+          </span>
+        </div>
       )}
 
       {results.length > 0 && (
@@ -69,6 +77,14 @@ export function PatientPicker({ onSelect, selected }: Props) {
             ))}
           </tbody>
         </table>
+      )}
+
+      {searched && results.length === 0 && !loading && (
+        <EmptyState
+          icon="users"
+          title="Sin resultados"
+          description="No se encontraron pacientes con ese documento o nombre."
+        />
       )}
     </div>
   );

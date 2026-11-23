@@ -6,6 +6,7 @@ import {
   markInProgress,
 } from '../services/imaging';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function ImagingPage() {
   const { user } = useAuth();
@@ -52,11 +53,13 @@ export function ImagingPage() {
 
   return (
     <div>
-      <h1>Imagenología</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas). Sin
-        carga de archivos todavía (almacenamiento pendiente de decisión, ver ADR-004).
-      </p>
+      <PageHeader
+        eyebrow="Apoyo diagnóstico y terapéutico"
+        eyebrowIcon="scan"
+        title="Imagenología"
+        description="Consulta y seguimiento de solicitudes de imágenes diagnósticas."
+        notice="Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas). Sin carga de archivos todavía (almacenamiento pendiente de decisión, ver ADR-004)."
+      />
 
       <form className="toolbar" onSubmit={handleLoad}>
         <div className="field">
@@ -70,7 +73,7 @@ export function ImagingPage() {
 
       {request && (
         <div className="card section-gap">
-          <p>Modalidad: <span className="badge">{request.modality}</span> — Estado: <span className="badge">{request.status}</span></p>
+          <p>Modalidad: <span className="badge badge-primary">{request.modality}</span> — Estado: <span className={`badge ${request.status === 'PENDING' ? 'badge-warning' : request.report ? 'badge-success' : 'badge-primary'}`}>{request.status}</span></p>
 
           {isMedico && request.status === 'PENDING' && (
             <button className="btn-secondary" onClick={handleInProgress}>Marcar en proceso</button>

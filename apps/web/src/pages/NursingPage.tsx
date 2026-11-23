@@ -1,5 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { NursingNote, createNursingNote, listNotesByAdmission } from '../services/nursing';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function NursingPage() {
   const [admissionId, setAdmissionId] = useState('');
@@ -47,13 +49,13 @@ export function NursingPage() {
 
   return (
     <div>
-      <h1>Enfermería</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — el backend solo permite listar notas por ID de admisión (no hay
-        todavía un endpoint para listar admisiones por paciente), así que aquí se ingresa
-        manualmente. Los signos vitales son un objeto libre (temperatura/presión arterial como
-        ejemplo), sin estructura formal todavía.
-      </p>
+      <PageHeader
+        eyebrow="Atención clínica"
+        eyebrowIcon="heart-pulse"
+        title="Enfermería"
+        description="Registro de observaciones, signos vitales y seguimiento por admisión."
+        notice="Interfaz provisional — el backend solo permite listar notas por ID de admisión (no hay todavía un endpoint para listar admisiones por paciente), así que aquí se ingresa manualmente. Los signos vitales son un objeto libre (temperatura/presión arterial como ejemplo), sin estructura formal todavía."
+      />
 
       <form className="toolbar" onSubmit={handleLoad}>
         <div className="field">
@@ -94,7 +96,9 @@ export function NursingPage() {
                 <p className="badge">{new Date(n.createdAt).toLocaleString('es-CO')}</p>
               </div>
             ))}
-            {notes.length === 0 && <p>Sin notas registradas para esta admisión.</p>}
+            {notes.length === 0 && (
+              <EmptyState icon="heart-pulse" title="Sin notas" description="No hay notas de enfermería registradas para esta admisión." />
+            )}
           </div>
         </>
       )}

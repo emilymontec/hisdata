@@ -2,6 +2,22 @@
 
 **Estado:** ✅ Definido. El frontend oficial ya existe (construido fuera de este entorno) y reemplaza al frontend provisional de `apps/web` descrito en el resto de este repositorio.
 
+## Versión v1.1 (refresco visual del frontend provisional)
+
+Mientras no se integre el frontend oficial a este repositorio, se solicitó mejorar la interfaz del
+frontend provisional de `apps/web` (vistas, navegación y densidad visual), manteniendo sin cambios
+la paleta de color aprobada. Cambios aplicados, todos aditivos sobre `apps/web/src/styles/global.css`:
+
+- Composición y densidad inspiradas en **Notion** (superficies suaves, radios mayores, "callouts"
+  para avisos, navegación con iconos y grupos colapsables) combinadas con la base **Jira** ya
+  aprobada (tablas tipo base de datos, pills de estado, topbar + sidebar).
+- Tipografía **Inter** (vía Google Fonts) en lugar de la pila de fuentes del sistema, manteniendo
+  el mismo espíritu "sans-serif tipo Jira/Atlassian Sans" mencionado más abajo.
+- Nuevos componentes reutilizables en `apps/web/src/components/ui/`: `PageHeader`, `EmptyState`,
+  `StatCard` e `Icon` (set propio de iconos en línea, sin dependencias externas).
+- Ningún color de marca fue modificado ni eliminado; solo se añadieron tokens complementarios
+  (superficies, bordes sutiles, sombras, radios) a `:root` en `global.css`.
+
 ## Referencia de estilo
 
 Interfaz inspirada en **Jira/Atlassian**: paneles y navegación limpios, jerarquía visual clara, densidad de información alta pero ordenada — apropiado para un sistema de uso intensivo diario como un HIS.

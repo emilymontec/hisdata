@@ -3,6 +3,8 @@ import { PatientPicker } from '../components/PatientPicker';
 import { CreateOrderInput, MedicalOrder, createOrder, listOrdersByPatient } from '../services/orders';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Icon } from '../components/ui/Icon';
 
 export function OrdersPage() {
   const { user } = useAuth();
@@ -42,8 +44,13 @@ export function OrdersPage() {
 
   return (
     <div>
-      <h1>Órdenes médicas</h1>
-      <p className="provisional-notice">Interfaz provisional.</p>
+      <PageHeader
+        eyebrow="Apoyo diagnóstico y terapéutico"
+        eyebrowIcon="clipboard"
+        title="Órdenes médicas"
+        description="Solicitud y seguimiento de exámenes y procedimientos."
+        notice="Interfaz provisional."
+      />
 
       <PatientPicker onSelect={load} selected={patient} />
 
@@ -96,11 +103,11 @@ export function OrdersPage() {
                 <tr key={o.id}>
                   <td>{o.type}</td>
                   <td>{o.description}</td>
-                  <td><span className="badge">{o.status}</span></td>
+                  <td><span className="badge badge-primary">{o.status}</span></td>
                   <td>{new Date(o.createdAt).toLocaleDateString('es-CO')}</td>
                   <td>
-                    {o.labRequest && <span className="badge">Lab: {o.labRequest.id}</span>}
-                    {o.imagingRequest && <span className="badge">Imagen: {o.imagingRequest.id}</span>}
+                    {o.labRequest && <span className="badge badge-success">Lab: {o.labRequest.id}</span>}
+                    {o.imagingRequest && <span className="badge badge-success">Imagen: {o.imagingRequest.id}</span>}
                     {!o.labRequest && !o.imagingRequest && '—'}
                   </td>
                 </tr>
@@ -108,9 +115,10 @@ export function OrdersPage() {
               {orders.length === 0 && <tr><td colSpan={5}>Sin órdenes registradas.</td></tr>}
             </tbody>
           </table>
-          <p className="provisional-notice section-gap">
-            Copia el ID de "Solicitud generada" para gestionarla en los módulos de Laboratorio o Imagenología.
-          </p>
+          <div className="callout callout-info section-gap">
+            <Icon name="info" size={17} />
+            <span>Copia el ID de "Solicitud generada" para gestionarla en los módulos de Laboratorio o Imagenología.</span>
+          </div>
         </>
       )}
     </div>

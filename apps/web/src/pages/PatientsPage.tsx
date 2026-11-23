@@ -1,5 +1,8 @@
 import { FormEvent, useState } from 'react';
 import { Patient, createPatient, searchPatients } from '../services/patients';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
 
 const EMPTY_FORM = {
   documentType: 'CC',
@@ -49,11 +52,18 @@ export function PatientsPage() {
 
   return (
     <div>
-      <h1>Pacientes</h1>
-      <p className="provisional-notice">
-        Cubre registro y búsqueda básica; funcionalidades más avanzadas (fusión de duplicados,
-        historial de cambios) se agregan en incrementos posteriores.
-      </p>
+      <PageHeader
+        eyebrow="General"
+        eyebrowIcon="users"
+        title="Pacientes"
+        description="Registro, búsqueda y consulta de información de identificación y contacto."
+        notice="Cubre registro y búsqueda básica; funcionalidades más avanzadas (fusión de duplicados, historial de cambios) se agregan en incrementos posteriores."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? 'Cancelar' : '+ Nuevo paciente'}
+          </button>
+        }
+      />
 
       <div className="toolbar">
         <div className="field">
@@ -66,14 +76,12 @@ export function PatientsPage() {
           />
         </div>
         <button type="button" className="btn-secondary" onClick={handleSearch} disabled={searching}>
+          <Icon name="search" size={14} />
           {searching ? 'Buscando…' : 'Buscar'}
-        </button>
-        <button type="button" className="btn-secondary" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? 'Cancelar' : 'Nuevo paciente'}
         </button>
       </div>
 
-      {success && <p style={{ color: 'var(--color-primary)' }}>{success}</p>}
+      {success && <p className="success-text"><Icon name="check-circle" size={16} />{success}</p>}
 
       {showForm && (
         <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 560 }}>
@@ -190,7 +198,7 @@ export function PatientsPage() {
                 <td>{p.documentType} {p.documentNumber}</td>
                 <td>
                   {p.firstName} {p.lastName}{' '}
-                  {p.duplicateOfId && <span className="badge">posible duplicado</span>}
+                  {p.duplicateOfId && <span className="badge badge-warning">posible duplicado</span>}
                 </td>
                 <td>{p.dateOfBirth?.slice(0, 10)}</td>
                 <td>{p.phone ?? '—'}</td>

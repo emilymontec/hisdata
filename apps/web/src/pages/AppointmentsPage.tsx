@@ -8,6 +8,13 @@ import {
 } from '../services/appointments';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+
+function statusBadgeClass(status: string) {
+  if (status === 'CANCELLED') return 'badge badge-danger';
+  if (status === 'COMPLETED' || status === 'CONFIRMED') return 'badge badge-success';
+  return 'badge badge-primary';
+}
 
 export function AppointmentsPage() {
   const { user } = useAuth();
@@ -55,11 +62,13 @@ export function AppointmentsPage() {
 
   return (
     <div>
-      <h1>Citas y agenda</h1>
-      <p className="provisional-notice">
-        Sin selector de profesional todavía — se usa el usuario con sesión activa como profesional
-        de la cita hasta que se agregue ese selector.
-      </p>
+      <PageHeader
+        eyebrow="General"
+        eyebrowIcon="calendar"
+        title="Citas y agenda"
+        description="Programación, consulta y cancelación de citas por paciente."
+        notice="Sin selector de profesional todavía — se usa el usuario con sesión activa como profesional de la cita hasta que se agregue ese selector."
+      />
 
       <PatientPicker onSelect={loadAppointments} selected={patient} />
 
@@ -110,7 +119,7 @@ export function AppointmentsPage() {
                 <tr key={a.id}>
                   <td>{new Date(a.startsAt).toLocaleString('es-CO')}</td>
                   <td>{new Date(a.endsAt).toLocaleString('es-CO')}</td>
-                  <td><span className="badge">{a.status}</span></td>
+                  <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
                   <td>{a.reason ?? '—'}</td>
                   <td>
                     {['SCHEDULED', 'CONFIRMED'].includes(a.status) && (

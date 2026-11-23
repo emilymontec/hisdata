@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { InventoryItem, createInventoryItem, listInventoryItems, registerMovement } from '../services/inventory';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function InventoryPage() {
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -48,8 +50,13 @@ export function InventoryPage() {
 
   return (
     <div>
-      <h1>Inventario y recursos hospitalarios</h1>
-      <p className="provisional-notice">Interfaz provisional.</p>
+      <PageHeader
+        eyebrow="Administración"
+        eyebrowIcon="package"
+        title="Inventario y recursos hospitalarios"
+        description="Insumos, equipos y movimientos de existencias."
+        notice="Interfaz provisional."
+      />
 
       <form className="card" onSubmit={handleCreate} style={{ maxWidth: 420 }}>
         <h2>Nuevo ítem</h2>
@@ -65,22 +72,27 @@ export function InventoryPage() {
         <button className="btn-primary" type="submit">Agregar</button>
       </form>
 
-      <table className="simple-table section-gap">
-        <thead>
-          <tr><th>Nombre</th><th>Categoría</th><th>Cantidad</th><th></th></tr>
-        </thead>
-        <tbody>
-          {items.map((i) => (
-            <tr key={i.id}>
-              <td>{i.name}</td>
-              <td>{i.category}</td>
-              <td>{i.quantity}</td>
-              <td><button className="btn-secondary" onClick={() => setMovementFor(i.id)}>Movimiento</button></td>
-            </tr>
-          ))}
-          {items.length === 0 && <tr><td colSpan={4}>Sin ítems registrados.</td></tr>}
-        </tbody>
-      </table>
+      {items.length > 0 ? (
+        <table className="simple-table section-gap">
+          <thead>
+            <tr><th>Nombre</th><th>Categoría</th><th>Cantidad</th><th></th></tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id}>
+                <td>{i.name}</td>
+                <td>{i.category}</td>
+                <td>{i.quantity}</td>
+                <td><button className="btn-secondary" onClick={() => setMovementFor(i.id)}>Movimiento</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="section-gap">
+          <EmptyState icon="package" title="Sin ítems" description="No hay ítems de inventario registrados todavía." />
+        </div>
+      )}
 
       {movementFor && (
         <form className="card section-gap" onSubmit={handleMovement} style={{ maxWidth: 380 }}>

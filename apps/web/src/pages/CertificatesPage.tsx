@@ -3,6 +3,8 @@ import { PatientPicker } from '../components/PatientPicker';
 import { Certificate, createCertificate, listCertificatesByPatient } from '../services/certificates';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 const TYPES = [
   { value: 'CONSTANCIA_ATENCION', label: 'Constancia de atención' },
@@ -42,11 +44,13 @@ export function CertificatesPage() {
 
   return (
     <div>
-      <h1>Certificados y remisiones</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — el contenido es texto libre; no hay plantillas formales por tipo de
-        documento todavía (pendiente de definición legal/administrativa).
-      </p>
+      <PageHeader
+        eyebrow="Administración"
+        eyebrowIcon="badge-check"
+        title="Certificados y remisiones"
+        description="Emisión y consulta de documentos autorizados asociados a un paciente."
+        notice="Interfaz provisional — el contenido es texto libre; no hay plantillas formales por tipo de documento todavía (pendiente de definición legal/administrativa)."
+      />
 
       <PatientPicker onSelect={load} selected={patient} />
 
@@ -73,11 +77,13 @@ export function CertificatesPage() {
           <div className="section-gap">
             {certificates.map((c) => (
               <div key={c.id} className="card section-gap">
-                <p><span className="badge">{c.type}</span> {new Date(c.createdAt).toLocaleDateString('es-CO')}</p>
+                <p><span className="badge badge-primary">{c.type}</span> {new Date(c.createdAt).toLocaleDateString('es-CO')}</p>
                 <p>{c.content}</p>
               </div>
             ))}
-            {certificates.length === 0 && <p>Sin documentos registrados.</p>}
+            {certificates.length === 0 && (
+              <EmptyState icon="badge-check" title="Sin documentos" description="Este paciente no tiene certificados ni remisiones registrados." />
+            )}
           </div>
         </>
       )}

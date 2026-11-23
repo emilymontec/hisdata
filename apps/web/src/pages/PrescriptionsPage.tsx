@@ -8,6 +8,8 @@ import {
 } from '../services/prescriptions';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function PrescriptionsPage() {
   const { user } = useAuth();
@@ -50,11 +52,13 @@ export function PrescriptionsPage() {
 
   return (
     <div>
-      <h1>Prescripciones</h1>
-      <p className="provisional-notice">
-        Interfaz provisional — un medicamento por prescripción (texto libre, sin catálogo todavía);
-        no valida interacciones ni dosis máximas (regla clínica pendiente de validación profesional).
-      </p>
+      <PageHeader
+        eyebrow="Apoyo diagnóstico y terapéutico"
+        eyebrowIcon="pill"
+        title="Prescripciones"
+        description="Registro y consulta de prescripciones médicas por paciente."
+        notice="Interfaz provisional — un medicamento por prescripción (texto libre, sin catálogo todavía); no valida interacciones ni dosis máximas (regla clínica pendiente de validación profesional)."
+      />
 
       <PatientPicker onSelect={load} selected={patient} />
 
@@ -79,7 +83,7 @@ export function PrescriptionsPage() {
           <div className="section-gap">
             {prescriptions.map((p) => (
               <div key={p.id} className="card section-gap">
-                <p><span className="badge">{p.status}</span> {new Date(p.createdAt).toLocaleDateString('es-CO')}</p>
+                <p><span className={`badge ${p.status === 'ACTIVE' ? 'badge-success' : p.status === 'CANCELLED' ? 'badge-danger' : 'badge-primary'}`}>{p.status}</span> {new Date(p.createdAt).toLocaleDateString('es-CO')}</p>
                 <ul>
                   {p.items.map((item) => (
                     <li key={item.id}>
@@ -92,7 +96,9 @@ export function PrescriptionsPage() {
                 )}
               </div>
             ))}
-            {prescriptions.length === 0 && <p>Sin prescripciones registradas.</p>}
+            {prescriptions.length === 0 && (
+              <EmptyState icon="pill" title="Sin prescripciones" description="Este paciente no tiene prescripciones registradas." />
+            )}
           </div>
         </>
       )}

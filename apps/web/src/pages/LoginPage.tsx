@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Icon } from '../components/ui/Icon';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -27,10 +28,16 @@ export function LoginPage() {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
+        <div className="auth-brand-mark">H</div>
         <div className="brand">HISDATA</div>
         <p className="subtitle">Sistema de información hospitalario</p>
 
-        {error && <p className="error-text">{error}</p>}
+        {error && (
+          <p className="error-text">
+            <Icon name="alert-circle" size={16} />
+            {error}
+          </p>
+        )}
 
         <div className="field">
           <label htmlFor="email">Correo electrónico</label>
@@ -56,9 +63,11 @@ export function LoginPage() {
           />
         </div>
 
-        <button className="btn-primary" type="submit" disabled={loading}>
+        <button className="btn-primary" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
           {loading ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
+
+        <p className="auth-footnote">Acceso restringido a personal autorizado de la institución.</p>
       </form>
     </div>
   );

@@ -7,6 +7,8 @@ import {
 } from '../services/consultations';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function ConsultationsPage() {
   const { user } = useAuth();
@@ -42,8 +44,13 @@ export function ConsultationsPage() {
 
   return (
     <div>
-      <h1>Consultas médicas</h1>
-      <p className="provisional-notice">Interfaz provisional — sin vínculo a una cita específica todavía.</p>
+      <PageHeader
+        eyebrow="Atención clínica"
+        eyebrowIcon="stethoscope"
+        title="Consultas médicas"
+        description="Registro de hallazgos, plan y seguimiento de consultas por paciente."
+        notice="Interfaz provisional — sin vínculo a una cita específica todavía."
+      />
 
       <PatientPicker onSelect={load} selected={patient} />
 
@@ -71,10 +78,12 @@ export function ConsultationsPage() {
 
           <div className="section-gap">
             <h2>Historial de consultas</h2>
-            {consultations.length === 0 && <p>Sin consultas registradas.</p>}
+            {consultations.length === 0 && (
+              <EmptyState icon="stethoscope" title="Sin consultas" description="Este paciente no tiene consultas registradas todavía." />
+            )}
             {consultations.map((c) => (
               <div key={c.id} className="card section-gap">
-                <p><strong>{c.reason}</strong> — <span className="badge">{new Date(c.createdAt).toLocaleString('es-CO')}</span></p>
+                <p><strong>{c.reason}</strong> — <span className="badge badge-primary">{new Date(c.createdAt).toLocaleString('es-CO')}</span></p>
                 {c.findings && <p>Hallazgos: {c.findings}</p>}
                 {c.plan && <p>Plan: {c.plan}</p>}
                 {c.orders.length > 0 && <p>Órdenes asociadas: {c.orders.length}</p>}
