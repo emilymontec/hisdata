@@ -4,6 +4,8 @@ export interface Certificate {
   id: string;
   type: string;
   content: string;
+  patientAcceptedAt: string | null;
+  patientAcceptedByName: string | null;
   createdAt: string;
 }
 
@@ -16,6 +18,8 @@ export async function createCertificate(input: {
   patientId: string;
   type: string;
   content: string;
+  patientAcceptedByName?: string;
+  patientAcceptedAt?: string;
 }): Promise<Certificate> {
   const { data } = await api.post('/certificates', input);
   return data;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Icon, IconName } from './ui/Icon';
 
@@ -21,6 +21,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/', label: 'Inicio', icon: 'home' },
       { to: '/pacientes', label: 'Pacientes', icon: 'users' },
       { to: '/citas', label: 'Citas', icon: 'calendar' },
+      { to: '/agenda', label: 'Agenda', icon: 'calendar' },
     ],
   },
   {
@@ -30,6 +31,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/consultas', label: 'Consultas', icon: 'stethoscope' },
       { to: '/enfermeria', label: 'Enfermería', icon: 'heart-pulse' },
       { to: '/admisiones', label: 'Admisiones', icon: 'bed' },
+      { to: '/urgencias', label: 'Urgencias', icon: 'heart-pulse' },
     ],
   },
   {
@@ -40,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/imagenologia', label: 'Imagenología', icon: 'scan' },
       { to: '/prescripciones', label: 'Prescripciones', icon: 'pill' },
       { to: '/farmacia', label: 'Farmacia', icon: 'capsule' },
+      { to: '/farmacia/dispensacion', label: 'Dispensación', icon: 'capsule' },
     ],
   },
   {
@@ -51,6 +54,11 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/auditoria', label: 'Auditoría', icon: 'shield' },
     ],
   },
+];
+
+const ADMIN_NAV_ITEMS: NavItem[] = [
+  { to: '/usuarios', label: 'Usuarios y roles', icon: 'users' },
+  { to: '/estructura-fisica', label: 'Estructura física', icon: 'bed' },
 ];
 
 function initials(firstName?: string, lastName?: string) {
@@ -77,6 +85,15 @@ export function AppShell() {
   function toggleGroup(label: string) {
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
   }
+
+  const navGroups: NavGroup[] =
+    user?.role === 'ADMIN'
+      ? NAV_GROUPS.map((group) =>
+          group.label === 'Administración'
+            ? { ...group, items: [...group.items, ...ADMIN_NAV_ITEMS] }
+            : group,
+        )
+      : NAV_GROUPS;
 
   return (
     <div className="app-shell">
@@ -110,10 +127,10 @@ export function AppShell() {
             <Icon name="bell" size={18} />
             <span className="dot" />
           </button>
-          <div className="user-menu">
+          <Link to="/perfil" className="user-menu" title="Mi perfil">
             <span className="app-topbar-role">{roleLabel(user?.role)}</span>
             <span className="avatar">{initials(user?.firstName, user?.lastName)}</span>
-          </div>
+          </Link>
           <button className="btn-ghost" onClick={logout}>
             <Icon name="log-out" size={15} />
             Salir
@@ -124,7 +141,7 @@ export function AppShell() {
       <div className={`app-body${collapsed ? ' sidebar-collapsed' : ''}`}>
         <aside className="app-sidebar">
           <nav>
-            {NAV_GROUPS.map((group) => {
+            {navGroups.map((group) => {
               const isGroupCollapsed = collapsedGroups[group.label];
               return (
                 <div key={group.label} className="nav-group">

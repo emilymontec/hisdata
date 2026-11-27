@@ -6,19 +6,33 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { randomBytes, createHash } from 'crypto';
+import { randomBytes, randomInt, createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { MailService } from '../../common/mail/mail.service';
 import { AuditService } from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
+import { VerifyLoginChallengeDto } from './dto/verify-login-challenge.dto';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const ACCESS_TOKEN_TTL = '15m';
 const REFRESH_TOKEN_TTL_DAYS = 7;
 const RESET_TOKEN_TTL_MINUTES = 30;
+const LOGIN_CHALLENGE_TTL_MINUTES = 10;
+const MAX_CHALLENGE_ATTEMPTS = 5;
+
+// Roles considerados sensibles: además de usuario/contraseña, requieren un código de
+// verificación enviado por correo antes de emitir la sesión (segundo factor, MVP "opcional
+// para roles sensibles"). Ampliar esta lista es una decisión de seguridad, no solo técnica.
+const SENSITIVE_ROLES = ['ADMIN', 'AUDITOR'];
 
 function hashToken(token: string): string {
-  // Los refresh/reset tokens se almacenan solo como hash (nunca en texto plano), igual que la contraseña.
+  // Los refresh/reset tokens y los códigos de verificación se almacenan solo como hash
+  // (nunca en texto plano), igual que la contraseña.
   return createHash('sha256').update(token).digest('hex');
+}
+
+function generateVerificationCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
 @Injectable()
@@ -28,6 +42,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
   async login(dto: LoginDto, ipAddress?: string) {
@@ -76,7 +91,88 @@ export class AuthService {
 
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { failedLoginAttempts: 0, lastLoginAt: new Date() },
+      data: { failedLoginAttempts: 0 },
+    });
+
+    if (SENSITIVE_ROLES.includes(user.role.code)) {
+      const challenge = await this.createLoginChallenge(user.id, user.email, user.firstName);
+      await this.auditService.record({
+        actorUserId: user.id,
+        action: 'LOGIN_CHALLENGE_SENT',
+        ipAddress,
+      });
+      return { requiresTwoFactor: true, challengeId: challenge.id };
+    }
+
+    return this.completeLogin(user, ipAddress);
+  }
+
+  async verifyLoginChallenge(dto: VerifyLoginChallengeDto, ipAddress?: string) {
+    const challenge = await this.prisma.loginChallenge.findUnique({
+      where: { id: dto.challengeId },
+      include: { user: { include: { role: true } } },
+    });
+
+    const invalidError = new UnauthorizedException('Código de verificación inválido o expirado.');
+
+    if (!challenge || challenge.usedAt || challenge.expiresAt < new Date()) {
+      throw invalidError;
+    }
+
+    if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) {
+      throw new ForbiddenException('Se superó el número máximo de intentos. Solicite un nuevo inicio de sesión.');
+    }
+
+    const codeMatches = await bcrypt.compare(dto.code, challenge.codeHash);
+    if (!codeMatches) {
+      await this.prisma.loginChallenge.update({
+        where: { id: challenge.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw invalidError;
+    }
+
+    await this.prisma.loginChallenge.update({
+      where: { id: challenge.id },
+      data: { usedAt: new Date() },
+    });
+
+    return this.completeLogin(challenge.user, ipAddress);
+  }
+
+  private async createLoginChallenge(userId: string, email: string, firstName: string) {
+    const code = generateVerificationCode();
+    const codeHash = await bcrypt.hash(code, 10);
+
+    const challenge = await this.prisma.loginChallenge.create({
+      data: {
+        userId,
+        codeHash,
+        expiresAt: new Date(Date.now() + LOGIN_CHALLENGE_TTL_MINUTES * 60 * 1000),
+      },
+    });
+
+    await this.mailService.send({
+      to: email,
+      toName: firstName,
+      subject: 'Tu código de verificación de HISDATA',
+      textPart:
+        `Hola ${firstName},\n\n` +
+        `Tu código de verificación para ingresar a HISDATA es: ${code}\n` +
+        `Este código expira en ${LOGIN_CHALLENGE_TTL_MINUTES} minutos.\n\n` +
+        'Si no intentaste iniciar sesión, ignora este mensaje y contacta al administrador.',
+    });
+
+    return challenge;
+  }
+
+  private async completeLogin(
+    user: { id: string; email: string; firstName: string; lastName: string; mustChangePassword: boolean; role: { code: string } },
+    ipAddress?: string,
+  ) {
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
     });
 
     const tokens = await this.issueTokens(user.id, user.email, user.role.code);
@@ -144,8 +240,22 @@ export class AuthService {
 
     await this.auditService.record({ actorUserId: user.id, action: 'PASSWORD_RESET_REQUESTED' });
 
-    // El envío real del correo/notificación se delega al módulo de notificaciones (pendiente de canal externo aprobado).
-    // Por ahora se retorna el token solo en entornos no productivos para facilitar pruebas.
+    const appUrl = this.configService.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5173';
+    const resetLink = `${appUrl}/recuperar-contrasena?token=${rawToken}`;
+
+    await this.mailService.send({
+      to: user.email,
+      toName: user.firstName,
+      subject: 'Restablece tu contraseña de HISDATA',
+      textPart:
+        `Hola ${user.firstName},\n\n` +
+        `Recibimos una solicitud para restablecer tu contraseña. Usa este enlace (válido por ` +
+        `${RESET_TOKEN_TTL_MINUTES} minutos):\n${resetLink}\n\n` +
+        'Si no solicitaste este cambio, ignora este mensaje.',
+    });
+
+    // Además del envío real por Mailjet, se devuelve el token aquí mismo SOLO en entornos no
+    // productivos, para poder probar el flujo completo sin depender de una bandeja de correo real.
     if (this.configService.get('NODE_ENV') !== 'production') {
       return { debugToken: rawToken };
     }

@@ -1,14 +1,20 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { PatientPicker } from '../components/PatientPicker';
 import {
   Appointment,
+  WaitlistEntry,
+  addToWaitlist,
   cancelAppointment,
+  cancelWaitlistEntry,
   createAppointment,
   listAppointmentsByPatient,
+  listWaitlist,
+  markWaitlistScheduled,
 } from '../services/appointments';
 import { Patient } from '../services/patients';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 function statusBadgeClass(status: string) {
   if (status === 'CANCELLED') return 'badge badge-danger';
@@ -24,6 +30,35 @@ export function AppointmentsPage() {
   const [endsAt, setEndsAt] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const [waitlistReason, setWaitlistReason] = useState('');
+
+  async function loadWaitlist() {
+    const data = await listWaitlist();
+    setWaitlist(data);
+  }
+
+  useEffect(() => {
+    loadWaitlist();
+  }, []);
+
+  async function handleAddToWaitlist() {
+    if (!patient) return;
+    await addToWaitlist({ patientId: patient.id, reason: waitlistReason || undefined });
+    setWaitlistReason('');
+    await loadWaitlist();
+  }
+
+  async function handleMarkScheduled(id: string) {
+    await markWaitlistScheduled(id);
+    await loadWaitlist();
+  }
+
+  async function handleCancelWaitlist(id: string) {
+    await cancelWaitlistEntry(id);
+    await loadWaitlist();
+  }
 
   async function loadAppointments(p: Patient) {
     setPatient(p);
@@ -74,6 +109,20 @@ export function AppointmentsPage() {
 
       {patient && (
         <>
+          <div className="card section-gap" style={{ maxWidth: 480 }}>
+            <h2>Lista de espera</h2>
+            <p className="text-muted" style={{ fontSize: '0.85rem' }}>
+              Sin cupo disponible ahora mismo? Agrega a {patient.firstName} a la lista de espera.
+            </p>
+            <div className="field">
+              <label htmlFor="waitlistReason">Motivo (opcional)</label>
+              <input id="waitlistReason" value={waitlistReason} onChange={(e) => setWaitlistReason(e.target.value)} />
+            </div>
+            <button className="btn-secondary" type="button" onClick={handleAddToWaitlist}>
+              Agregar a lista de espera
+            </button>
+          </div>
+
           <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 480 }}>
             <h2>Nueva cita</h2>
             {error && <p className="error-text">{error}</p>}
@@ -136,6 +185,32 @@ export function AppointmentsPage() {
             </tbody>
           </table>
         </>
+      )}
+
+      <div className="section-title-row section-gap">
+        <h2>Lista de espera general</h2>
+        <span className="section-sub">Orden de solicitud (FIFO) — sin priorización automática</span>
+      </div>
+
+      {waitlist.length > 0 ? (
+        <table className="simple-table">
+          <thead><tr><th>Paciente</th><th>Motivo</th><th>Desde</th><th></th></tr></thead>
+          <tbody>
+            {waitlist.map((w) => (
+              <tr key={w.id}>
+                <td>{w.patient.firstName} {w.patient.lastName}</td>
+                <td>{w.reason ?? '—'}</td>
+                <td>{new Date(w.createdAt).toLocaleDateString('es-CO')}</td>
+                <td>
+                  <button className="btn-ghost" onClick={() => handleMarkScheduled(w.id)}>Ya agendada</button>{' '}
+                  <button className="btn-ghost" onClick={() => handleCancelWaitlist(w.id)}>Quitar</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <EmptyState icon="calendar" title="Lista de espera vacía" description="No hay pacientes esperando cupo en este momento." />
       )}
     </div>
   );

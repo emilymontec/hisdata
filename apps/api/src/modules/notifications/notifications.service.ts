@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { MailService } from '../../common/mail/mail.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 
@@ -8,6 +9,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
   async create(dto: CreateNotificationDto, actorUserId: string) {
@@ -15,8 +17,6 @@ export class NotificationsService {
       throw new BadRequestException('Debe indicar un destinatario (paciente o usuario interno).');
     }
 
-    // El canal EMAIL solo registra la intención: el envío real requiere configurar y
-    // autorizar un canal externo (módulo 19, pendiente de aprobación).
     const notification = await this.prisma.notification.create({
       data: {
         recipientPatientId: dto.recipientPatientId,
@@ -26,6 +26,23 @@ export class NotificationsService {
         body: dto.body,
       },
     });
+
+    // El canal EMAIL ahora envía realmente vía Mailjet (ver common/mail/mail.service.ts).
+    // Si el destinatario no tiene correo registrado, o Mailjet no está configurado, el envío
+    // se omite de forma segura (el registro IN_APP de la notificación ya quedó guardado).
+    if (notification.channel === 'EMAIL') {
+      const recipientEmail = dto.recipientUserId
+        ? (await this.prisma.user.findUnique({ where: { id: dto.recipientUserId } }))?.email
+        : (await this.prisma.patient.findUnique({ where: { id: dto.recipientPatientId } }))?.email;
+
+      if (recipientEmail) {
+        await this.mailService.send({
+          to: recipientEmail,
+          subject: dto.title,
+          textPart: dto.body,
+        });
+      }
+    }
 
     await this.auditService.record({
       actorUserId,

@@ -24,6 +24,8 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { CatalogsModule } from './modules/catalogs/catalogs.module';
+import { EmergencyModule } from './modules/emergency/emergency.module';
 
 @Module({
   imports: [
@@ -53,8 +55,11 @@ import { AuditModule } from './modules/audit/audit.module';
     InventoryModule,
     CertificatesModule,
     NotificationsModule,
+    CatalogsModule,
+    EmergencyModule,
 
-    // Facturación e integraciones: EXCLUIDOS deliberadamente (ver docs/gestion/decisiones-pendientes.md)
+    // Facturación fiscal/tarifaria, Cirugía e integraciones externas reales: EXCLUIDOS
+    // deliberadamente (ver docs/gestion/decisiones-pendientes.md)
   ],
   providers: [
     // Orden de ejecución: Throttler -> Auth (JWT) -> Roles. Todas protegidas por defecto;

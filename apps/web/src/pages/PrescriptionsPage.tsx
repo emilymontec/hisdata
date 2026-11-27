@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PatientPicker } from '../components/PatientPicker';
 import {
   Prescription,
@@ -13,6 +14,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 
 export function PrescriptionsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [drug, setDrug] = useState('');
@@ -60,7 +62,11 @@ export function PrescriptionsPage() {
         notice="Interfaz provisional — un medicamento por prescripción (texto libre, sin catálogo todavía); no valida interacciones ni dosis máximas (regla clínica pendiente de validación profesional)."
       />
 
-      <PatientPicker onSelect={load} selected={patient} />
+      <PatientPicker
+        onSelect={load}
+        selected={patient}
+        initialPatientId={searchParams.get('paciente') ?? undefined}
+      />
 
       {patient && (
         <>

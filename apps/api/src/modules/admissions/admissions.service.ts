@@ -3,6 +3,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateAdmissionDto } from './dto/create-admission.dto';
 import { TransferDto } from './dto/transfer.dto';
+import { CreateWardDto } from './dto/create-ward.dto';
+import { CreateBedDto } from './dto/create-bed.dto';
 
 @Injectable()
 export class AdmissionsService {
@@ -107,6 +109,56 @@ export class AdmissionsService {
   async bedAvailability() {
     return this.prisma.ward.findMany({
       include: { beds: { orderBy: { code: 'asc' } } },
+    });
+  }
+
+  // ── Estructura física (administración) ─────────────────────────────────
+  // CRUD simple de pabellones/camas. No modela sedes ni pisos como entidades propias
+  // todavía (ver docs/gestion/decisiones-pendientes.md si se requiere ese nivel de detalle).
+
+  async createWard(dto: CreateWardDto, actorUserId: string) {
+    const ward = await this.prisma.ward.create({ data: { name: dto.name } });
+    await this.auditService.record({
+      actorUserId,
+      action: 'WARD_CREATE',
+      entityType: 'Ward',
+      entityId: ward.id,
+    });
+    return ward;
+  }
+
+  async createBed(wardId: string, dto: CreateBedDto, actorUserId: string) {
+    const ward = await this.prisma.ward.findUnique({ where: { id: wardId } });
+    if (!ward) throw new NotFoundException('Pabellón no encontrado.');
+
+    const bed = await this.prisma.bed.create({
+      data: { wardId, code: dto.code },
+    });
+
+    await this.auditService.record({
+      actorUserId,
+      action: 'BED_CREATE',
+      entityType: 'Bed',
+      entityId: bed.id,
+    });
+
+    return bed;
+  }
+
+  async deleteBed(bedId: string, actorUserId: string) {
+    const bed = await this.prisma.bed.findUnique({ where: { id: bedId } });
+    if (!bed) throw new NotFoundException('Cama no encontrada.');
+    if (bed.isOccupied) {
+      throw new BadRequestException('No se puede eliminar una cama ocupada.');
+    }
+
+    await this.prisma.bed.delete({ where: { id: bedId } });
+
+    await this.auditService.record({
+      actorUserId,
+      action: 'BED_DELETE',
+      entityType: 'Bed',
+      entityId: bedId,
     });
   }
 

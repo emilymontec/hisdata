@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Patient, createPatient, searchPatients } from '../services/patients';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -20,6 +21,7 @@ export function PatientsPage() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Patient[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,7 @@ export function PatientsPage() {
     try {
       const data = await searchPatients(query);
       setResults(data);
+      setSearched(true);
     } finally {
       setSearching(false);
     }
@@ -190,6 +193,7 @@ export function PatientsPage() {
               <th>Nombre</th>
               <th>Fecha de nacimiento</th>
               <th>Teléfono</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -202,10 +206,19 @@ export function PatientsPage() {
                 </td>
                 <td>{p.dateOfBirth?.slice(0, 10)}</td>
                 <td>{p.phone ?? '—'}</td>
+                <td><Link to={`/pacientes/${p.id}`} className="btn-ghost">Ver ficha</Link></td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+
+      {searched && results.length === 0 && !searching && (
+        <EmptyState
+          icon="users"
+          title="Sin resultados"
+          description="No se encontraron pacientes con ese documento o nombre. Puedes registrar uno nuevo con el botón de arriba."
+        />
       )}
     </div>
   );

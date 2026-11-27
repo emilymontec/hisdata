@@ -15,6 +15,8 @@ Ver las decisiones de arquitectura en `docs/arquitectura/decisiones/` y lo que e
 # 1. Variables de entorno
 cp .env.example .env
 # Editar .env si es necesario (JWT_ACCESS_SECRET, etc.)
+# Las credenciales de Mailjet (MAILJET_API_KEY/MAILJET_API_SECRET) son OPCIONALES en desarrollo:
+# sin ellas, el backend no envía correos reales pero tampoco falla (ver ADR-005).
 
 # 2. Instalar dependencias (workspaces: apps/api y apps/web)
 npm install
@@ -22,13 +24,15 @@ npm install
 # 3. Levantar PostgreSQL
 npm run db:up
 
-# 4. Generar cliente Prisma y aplicar migraciones
+# 4. Generar cliente Prisma y aplicar migraciones (ya existen en prisma/migrations/,
+#    este comando solo las ejecuta; no vuelvas a pasar --name salvo que edites schema.prisma
+#    y Prisma te pida generar una migración nueva)
 cd apps/api
 npx prisma generate
-npx prisma migrate dev --name init
+npx prisma migrate dev
 cd ../..
 
-# 5. Cargar datos base (roles + usuario administrador de arranque)
+# 5. Cargar datos base (roles, usuario administrador de arranque, catálogos CIE-10/CUPS iniciales)
 npm run db:seed
 
 # 6. Levantar backend y frontend (en dos terminales)

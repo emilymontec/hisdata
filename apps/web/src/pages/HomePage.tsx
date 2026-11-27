@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Appointment, listAppointmentsByPractitioner } from '../services/appointments';
 import { Icon, IconName } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatCard } from '../components/ui/StatCard';
+import { EmptyState } from '../components/ui/EmptyState';
 
 interface QuickLink {
   to: string;
@@ -22,6 +25,12 @@ const QUICK_LINKS: QuickLink[] = [
     to: '/citas',
     title: 'Citas',
     description: 'Programar, reprogramar y consultar la agenda.',
+    icon: 'calendar',
+  },
+  {
+    to: '/agenda',
+    title: 'Agenda',
+    description: 'Vista diaria o semanal de citas por profesional.',
     icon: 'calendar',
   },
   {
@@ -47,6 +56,12 @@ const QUICK_LINKS: QuickLink[] = [
     title: 'Admisiones',
     description: 'Ingresos, traslados, egresos y ocupación de camas.',
     icon: 'bed',
+  },
+  {
+    to: '/urgencias',
+    title: 'Urgencias',
+    description: 'Tablero de pacientes activos y clasificación por triage.',
+    icon: 'heart-pulse',
   },
   {
     to: '/ordenes',
@@ -111,8 +126,64 @@ function greeting() {
   return 'Buenas noches';
 }
 
+function statusBadgeClass(status: string) {
+  if (status === 'CANCELLED') return 'badge badge-danger';
+  if (status === 'COMPLETED' || status === 'CONFIRMED') return 'badge badge-success';
+  return 'badge badge-primary';
+}
+
+/** Sección "tu día" para el rol MEDICO: citas de hoy con datos reales (sin inventar indicadores). */
+function TodayAppointmentsForDoctor({ practitionerId }: { practitionerId: string }) {
+  const [appointments, setAppointments] = useState<Appointment[] | null>(null);
+
+  useEffect(() => {
+    const now = new Date();
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+
+    listAppointmentsByPractitioner(practitionerId, start.toISOString(), end.toISOString())
+      .then((data) => setAppointments(data.sort((a, b) => a.startsAt.localeCompare(b.startsAt))))
+      .catch(() => setAppointments([]));
+  }, [practitionerId]);
+
+  return (
+    <>
+      <div className="section-title-row section-gap">
+        <h2>Tus citas de hoy</h2>
+        <Link to="/agenda" className="section-sub">Ver agenda completa →</Link>
+      </div>
+
+      {appointments === null && <p className="text-muted">Cargando…</p>}
+
+      {appointments && appointments.length > 0 && (
+        <table className="simple-table">
+          <thead>
+            <tr><th>Hora</th><th>Motivo</th><th>Estado</th></tr>
+          </thead>
+          <tbody>
+            {appointments.map((a) => (
+              <tr key={a.id}>
+                <td>{new Date(a.startsAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</td>
+                <td>{a.reason ?? '—'}</td>
+                <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {appointments && appointments.length === 0 && (
+        <EmptyState icon="calendar" title="Sin citas hoy" description="No tienes citas programadas para el día de hoy." />
+      )}
+    </>
+  );
+}
+
 export function HomePage() {
   const { user } = useAuth();
+  const isMedico = user?.role === 'MEDICO';
 
   return (
     <div>
@@ -123,21 +194,31 @@ export function HomePage() {
         description="Este es el punto de partida de HISDATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
       />
 
-      <div className="stat-grid">
-        <StatCard icon="users" label="Pacientes activos" value="—" tone="primary" />
-        <StatCard icon="calendar" label="Citas de hoy" value="—" tone="accent" />
-        <StatCard icon="bed" label="Camas ocupadas" value="—" tone="warning" />
-        <StatCard icon="clipboard" label="Órdenes pendientes" value="—" tone="success" />
-      </div>
+      {isMedico && user ? (
+        <TodayAppointmentsForDoctor practitionerId={user.id} />
+      ) : (
+        <>
+          <div className="stat-grid">
+            <StatCard icon="users" label="Pacientes activos" value="—" tone="primary" />
+            <StatCard icon="calendar" label="Citas de hoy" value="—" tone="accent" />
+            <StatCard icon="bed" label="Camas ocupadas" value="—" tone="warning" />
+            <StatCard icon="clipboard" label="Órdenes pendientes" value="—" tone="success" />
+          </div>
 
-      <div className="callout callout-info">
-        <Icon name="info" size={17} />
-        <span>
-          Los contadores del panel son un espacio reservado: se conectarán a indicadores reales
-          del módulo de <strong>Reportes y analítica</strong> en un incremento posterior, una vez
-          definidas las métricas con los responsables de cada área.
-        </span>
-      </div>
+          <div className="callout callout-info">
+            <Icon name="info" size={17} />
+            <span>
+              Los contadores del panel son un espacio reservado: se conectarán a indicadores reales
+              del módulo de <strong>Reportes y analítica</strong> en un incremento posterior, una vez
+              definidas las métricas con los responsables de cada área. {user?.role === 'ENFERMERIA'
+                ? 'Un tablero de tareas del turno para enfermería está pendiente de un endpoint específico (ver decisiones pendientes).'
+                : user?.role === 'ADMINISTRATIVO'
+                  ? 'Un listado de llegadas pendientes para admisiones está pendiente de un endpoint específico (ver decisiones pendientes).'
+                  : ''}
+            </span>
+          </div>
+        </>
+      )}
 
       <div className="section-title-row section-gap">
         <h2>Accesos rápidos</h2>

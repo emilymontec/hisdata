@@ -20,3 +20,59 @@ export async function createNursingNote(input: {
   const { data } = await api.post('/nursing-notes', input);
   return data;
 }
+
+// ── Kardex / plan de cuidados (tareas del turno) ──────────────────────────
+
+export interface CarePlanItem {
+  id: string;
+  admissionId: string;
+  description: string;
+  scheduledFor: string | null;
+  status: 'PENDIENTE' | 'COMPLETADA';
+  createdAt: string;
+}
+
+export async function createCarePlanItem(input: {
+  admissionId: string;
+  description: string;
+  scheduledFor?: string;
+}): Promise<CarePlanItem> {
+  const { data } = await api.post('/nursing-notes/plan-cuidados', input);
+  return data;
+}
+
+export async function listCarePlanByAdmission(admissionId: string): Promise<CarePlanItem[]> {
+  const { data } = await api.get('/nursing-notes/plan-cuidados', { params: { admissionId } });
+  return data;
+}
+
+export async function completeCarePlanItem(id: string): Promise<CarePlanItem> {
+  const { data } = await api.patch(`/nursing-notes/plan-cuidados/${id}/completar`);
+  return data;
+}
+
+// ── Administración de medicamentos (MAR) ──────────────────────────────────
+
+export interface MedicationAdministration {
+  id: string;
+  prescriptionItemId: string;
+  administeredAt: string;
+  notes: string | null;
+  prescriptionItem?: { medication?: { name: string } | null; freeTextDrug?: string | null };
+}
+
+export async function createMedicationAdministration(input: {
+  prescriptionItemId: string;
+  admissionId?: string;
+  notes?: string;
+}): Promise<MedicationAdministration> {
+  const { data } = await api.post('/nursing-notes/administraciones', input);
+  return data;
+}
+
+export async function listMedicationAdministrationsByAdmission(
+  admissionId: string,
+): Promise<MedicationAdministration[]> {
+  const { data } = await api.get('/nursing-notes/administraciones', { params: { admissionId } });
+  return data;
+}

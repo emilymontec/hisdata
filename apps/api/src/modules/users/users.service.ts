@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { MailService } from '../../common/mail/mail.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -10,6 +11,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly mailService: MailService,
   ) {}
 
   async create(dto: CreateUserDto, actorUserId: string) {
@@ -38,6 +40,18 @@ export class UsersService {
       action: 'USER_CREATE',
       entityType: 'User',
       entityId: user.id,
+    });
+
+    await this.mailService.send({
+      to: user.email,
+      toName: user.firstName,
+      subject: 'Tu cuenta en HISDATA fue creada',
+      textPart:
+        `Hola ${user.firstName},\n\n` +
+        'Se creó una cuenta para ti en HISDATA.\n' +
+        `Correo: ${user.email}\n` +
+        `Contraseña temporal: ${dto.temporaryPassword}\n\n` +
+        'Deberás cambiarla la primera vez que ingreses.',
     });
 
     return this.sanitize(user);

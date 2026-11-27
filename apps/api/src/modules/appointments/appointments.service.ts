@@ -3,6 +3,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto';
+import { CreateWaitlistEntryDto } from './dto/create-waitlist-entry.dto';
 
 @Injectable()
 export class AppointmentsService {
@@ -120,6 +121,58 @@ export class AppointmentsService {
       actorUserId,
       action: 'APPOINTMENT_COMPLETE',
       entityType: 'Appointment',
+      entityId: id,
+    });
+
+    return updated;
+  }
+
+  // ── Lista de espera ─────────────────────────────────────────────────────
+  // Cola simple sin priorización automática: el orden mostrado es por fecha de
+  // solicitud (FIFO); cualquier priorización clínica queda a criterio del personal
+  // administrativo/médico al momento de agendar desde esta lista.
+
+  async addToWaitlist(dto: CreateWaitlistEntryDto, requestedById: string) {
+    const entry = await this.prisma.appointmentWaitlistEntry.create({
+      data: {
+        patientId: dto.patientId,
+        practitionerId: dto.practitionerId,
+        reason: dto.reason,
+        requestedById,
+      },
+    });
+
+    await this.auditService.record({
+      actorUserId: requestedById,
+      action: 'WAITLIST_ENTRY_CREATE',
+      entityType: 'AppointmentWaitlistEntry',
+      entityId: entry.id,
+    });
+
+    return entry;
+  }
+
+  async listWaitlist() {
+    return this.prisma.appointmentWaitlistEntry.findMany({
+      where: { status: 'WAITING' },
+      include: { patient: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async removeFromWaitlist(id: string, status: 'SCHEDULED' | 'CANCELLED', actorUserId: string) {
+    const entry = await this.prisma.appointmentWaitlistEntry.findUnique({ where: { id } });
+    if (!entry) throw new NotFoundException('Registro de lista de espera no encontrado.');
+
+    const updated = await this.prisma.appointmentWaitlistEntry.update({
+      where: { id },
+      data: { status },
+    });
+
+    await this.auditService.record({
+      actorUserId,
+      action: status === 'SCHEDULED' ? 'WAITLIST_ENTRY_SCHEDULED' : 'WAITLIST_ENTRY_CANCEL',
+      entityType: 'AppointmentWaitlistEntry',
       entityId: id,
     });
 

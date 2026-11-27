@@ -40,3 +40,10 @@ export async function createPatient(input: CreatePatientInput): Promise<Patient>
   const { data } = await api.post('/patients', input);
   return data;
 }
+
+export type UpdatePatientInput = Partial<Omit<CreatePatientInput, 'documentType' | 'documentNumber'>>;
+
+export async function updatePatient(id: string, input: UpdatePatientInput): Promise<Patient> {
+  const { data } = await api.patch(`/patients/${id}`, input);
+  return data;
+}

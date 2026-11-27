@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Medication, addStock, createMedication, listCatalog } from '../services/pharmacy';
 import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export function PharmacyPage() {
   const [catalog, setCatalog] = useState<Medication[]>([]);
@@ -9,6 +11,7 @@ export function PharmacyPage() {
   const [stockFor, setStockFor] = useState<string | null>(null);
   const [batchNumber, setBatchNumber] = useState('');
   const [quantity, setQuantity] = useState(0);
+  const [expiresAt, setExpiresAt] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
@@ -38,9 +41,10 @@ export function PharmacyPage() {
     if (!stockFor) return;
     setError(null);
     try {
-      await addStock(stockFor, { batchNumber, quantity });
+      await addStock(stockFor, { batchNumber, quantity, expiresAt: expiresAt || undefined });
       setBatchNumber('');
       setQuantity(0);
+      setExpiresAt('');
       setStockFor(null);
       await load();
     } catch (err: any) {
@@ -55,7 +59,12 @@ export function PharmacyPage() {
         eyebrowIcon="capsule"
         title="Farmacia"
         description="Catálogo de medicamentos e inventario farmacéutico."
-        notice="Interfaz provisional — cubre catálogo e ingreso de stock. La dispensación (descuento FIFO por vencimiento, ya implementada en el backend) aún no tiene pantalla propia."
+        notice="Interfaz provisional — cubre catálogo e ingreso de stock."
+        actions={
+          <Link to="/farmacia/dispensacion" className="btn-primary">
+            Ir a dispensación
+          </Link>
+        }
       />
 
       <form className="card" onSubmit={handleCreateMedication} style={{ maxWidth: 480 }}>
@@ -72,29 +81,34 @@ export function PharmacyPage() {
         <button className="btn-primary" type="submit">Agregar al catálogo</button>
       </form>
 
-      <table className="simple-table section-gap">
-        <thead>
-          <tr>
-            <th>Medicamento</th>
-            <th>Presentación</th>
-            <th>Stock total</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {catalog.map((m) => (
-            <tr key={m.id}>
-              <td>{m.name}</td>
-              <td>{m.presentation}</td>
-              <td>{m.stock.reduce((sum, s) => sum + s.quantity, 0)}</td>
-              <td>
-                <button className="btn-secondary" onClick={() => setStockFor(m.id)}>Ingresar lote</button>
-              </td>
+      {catalog.length > 0 ? (
+        <table className="simple-table section-gap">
+          <thead>
+            <tr>
+              <th>Medicamento</th>
+              <th>Presentación</th>
+              <th>Stock total</th>
+              <th></th>
             </tr>
-          ))}
-          {catalog.length === 0 && <tr><td colSpan={4}>Catálogo vacío.</td></tr>}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {catalog.map((m) => (
+              <tr key={m.id}>
+                <td>{m.name}</td>
+                <td>{m.presentation}</td>
+                <td>{m.stock.reduce((sum, s) => sum + s.quantity, 0)}</td>
+                <td>
+                  <button className="btn-secondary" onClick={() => setStockFor(m.id)}>Ingresar lote</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="section-gap">
+          <EmptyState icon="capsule" title="Catálogo vacío" description="Todavía no se ha registrado ningún medicamento." />
+        </div>
+      )}
 
       {stockFor && (
         <form className="card section-gap" onSubmit={handleAddStock} style={{ maxWidth: 420 }}>
@@ -113,6 +127,10 @@ export function PharmacyPage() {
               value={quantity}
               onChange={(e) => setQuantity(Number(e.target.value))}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="expires">Fecha de vencimiento (opcional)</label>
+            <input id="expires" type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
           </div>
           <button className="btn-primary" type="submit">Guardar</button>
         </form>

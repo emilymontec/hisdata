@@ -1,11 +1,14 @@
 // HISDATA - Esquema de base de datos (PostgreSQL)
 //
 // Módulos EXCLUIDOS deliberadamente de este esquema (ver docs/gestion/decisiones-pendientes.md):
-//  - Facturación y administración: requiere reglas tarifarias/contables aprobadas.
-//  - Integraciones e interoperabilidad: requiere contratos externos definidos (HL7/FHIR u otros).
-// Las reglas CLÍNICAS específicas (códigos diagnósticos oficiales, interacciones medicamentosas,
-// validación de resultados, etc.) NO están implementadas: los campos quedan preparados pero sin
-// lógica de decisión automatizada, hasta que un responsable clínico las valide.
+//  - Facturación fiscal/tarifaria: requiere reglas tributarias y contables aprobadas (DIAN, EPS).
+//  - Cirugía (programación, checklist, nota operatoria): alcance aún no aprobado.
+//  - Integraciones e interoperabilidad con sistemas externos reales (HL7/FHIR u otros): requiere
+//    contratos técnicos con esos sistemas, que todavía no existen.
+// Las reglas CLÍNICAS específicas (interacciones medicamentosas, dosis máximas, validación
+// diagnóstica automatizada, etc.) NO están implementadas: los módulos registran datos pero no
+// toman decisiones clínicas por el usuario. Los catálogos de CIE-10/CUPS incluidos aquí son un
+// punto de partida reducido para habilitar búsqueda asistida, NO el catálogo oficial completo.
 
 generator client {
   provider = "prisma-client-js"
@@ -55,6 +58,7 @@ model User {
   lastLoginAt   DateTime?
   refreshTokens RefreshToken[]
   resetTokens   PasswordResetToken[]
+  loginChallenges LoginChallenge[]
   patient       Patient?     @relation("UserPatient")
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -74,6 +78,13 @@ model User {
   certificatesIssued            Certificate[]         @relation("CertificateIssuer")
   notificationsReceived         Notification[]        @relation("NotificationUser")
   auditLogsAsActor              AuditLog[]             @relation("AuditActor")
+  waitlistAsPractitioner        AppointmentWaitlistEntry[] @relation("WaitlistPractitioner")
+  waitlistRequested             AppointmentWaitlistEntry[] @relation("WaitlistRequester")
+  emergencyTriagePerformed      EmergencyVisit[]       @relation("EmergencyTriage")
+  emergencyVisitsRegistered     EmergencyVisit[]       @relation("EmergencyRegistrar")
+  carePlanItemsCreated          CarePlanItem[]         @relation("CarePlanCreator")
+  carePlanItemsCompleted        CarePlanItem[]         @relation("CarePlanCompleter")
+  medicationAdministrationsDone MedicationAdministration[] @relation("MedicationAdministrator")
 }
 
 model RefreshToken {
@@ -94,6 +105,18 @@ model PasswordResetToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime @default(now())
+}
+
+// Segundo factor por correo (código de verificación) para roles sensibles en el login.
+model LoginChallenge {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -130,6 +153,8 @@ model Patient {
   prescriptions   Prescription[]
   certificates    Certificate[]
   notifications   Notification[]
+  emergencyVisits EmergencyVisit[]
+  waitlistEntries AppointmentWaitlistEntry[]
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
@@ -278,6 +303,8 @@ model Admission {
   dischargedAt  DateTime?
   transfers     Transfer[]
   nursingNotes  NursingNote[]
+  carePlanItems CarePlanItem[]
+  medicationAdministrations MedicationAdministration[]
 }
 
 model Transfer {
@@ -425,6 +452,7 @@ model PrescriptionItem {
   freeTextDrug    String?       // usado si el medicamento no está en catálogo todavía
   dosageInstructions String
   dispensations   DispensationRecord[]
+  administrations MedicationAdministration[]
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -497,6 +525,8 @@ enum CertificateType {
   CONSTANCIA_ATENCION
   REMISION
   INCAPACIDAD
+  CONSENTIMIENTO_INFORMADO
+  EPICRISIS
   OTRO
 }
 
@@ -509,6 +539,11 @@ model Certificate {
   issuedBy    User            @relation(fields: [issuedById], references: [id], name: "CertificateIssuer")
   content     String
   documentUrl String?
+  // Campos usados solo cuando type = CONSENTIMIENTO_INFORMADO. Es una ACEPTACIÓN registrada
+  // (nombre + fecha/hora), NO una firma electrónica con validez legal plena: eso sigue pendiente
+  // de definición con el área legal (ver docs/gestion/decisiones-pendientes.md).
+  patientAcceptedAt     DateTime?
+  patientAcceptedByName String?
   createdAt   DateTime        @default(now())
 }
 
@@ -532,6 +567,130 @@ model Notification {
   body       String
   readAt     DateTime?
   createdAt  DateTime            @default(now())
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Catálogos de referencia (CIE-10 / CUPS) — conjunto inicial reducido, NO el
+// catálogo oficial completo. Sirve para búsqueda asistida; los campos
+// code/codeSystem de Diagnosis y MedicalOrder siguen siendo texto libre y no
+// se validan obligatoriamente contra esta tabla (ver decisiones pendientes).
+// ──────────────────────────────────────────────────────────────────────────
+
+model DiagnosisCatalogEntry {
+  id          String @id @default(uuid())
+  code        String @unique // CIE-10
+  description String
+
+  @@index([description])
+}
+
+model ProcedureCatalogEntry {
+  id          String @id @default(uuid())
+  code        String @unique // CUPS
+  description String
+
+  @@index([description])
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Lista de espera de citas
+// ──────────────────────────────────────────────────────────────────────────
+
+enum WaitlistStatus {
+  WAITING
+  SCHEDULED
+  CANCELLED
+}
+
+model AppointmentWaitlistEntry {
+  id             String         @id @default(uuid())
+  patientId      String
+  patient        Patient        @relation(fields: [patientId], references: [id])
+  practitionerId String?
+  practitioner   User?          @relation(fields: [practitionerId], references: [id], name: "WaitlistPractitioner")
+  reason         String?
+  status         WaitlistStatus @default(WAITING)
+  requestedById  String
+  requestedBy    User           @relation(fields: [requestedById], references: [id], name: "WaitlistRequester")
+  createdAt      DateTime       @default(now())
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Urgencias: triage manual (el nivel lo asigna el personal clínico; el
+// sistema NUNCA calcula el nivel de triage automáticamente) y tablero de
+// pacientes activos.
+// ──────────────────────────────────────────────────────────────────────────
+
+enum TriageLevel {
+  ROJO     // atención inmediata
+  NARANJA  // muy urgente
+  AMARILLO // urgente
+  VERDE    // menos urgente
+  AZUL     // no urgente
+}
+
+enum EmergencyVisitStatus {
+  ESPERANDO_TRIAGE
+  ESPERANDO_ATENCION
+  EN_ATENCION
+  HOSPITALIZADO
+  REMITIDO
+  EGRESADO
+}
+
+model EmergencyVisit {
+  id             String               @id @default(uuid())
+  patientId      String
+  patient        Patient              @relation(fields: [patientId], references: [id])
+  arrivalAt      DateTime             @default(now())
+  triageLevel    TriageLevel?
+  triageNotes    String?
+  triagedById    String?
+  triagedBy      User?                @relation(fields: [triagedById], references: [id], name: "EmergencyTriage")
+  status         EmergencyVisitStatus @default(ESPERANDO_TRIAGE)
+  registeredById String
+  registeredBy   User                 @relation(fields: [registeredById], references: [id], name: "EmergencyRegistrar")
+  admissionId    String?
+  dischargedAt   DateTime?
+  createdAt      DateTime             @default(now())
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Enfermería: kardex/plan de cuidados (tareas del turno) y registro de
+// administración de medicamentos (MAR) — separado de la dispensación de
+// farmacia, que solo registra la ENTREGA del medicamento al piso.
+// ──────────────────────────────────────────────────────────────────────────
+
+enum CarePlanItemStatus {
+  PENDIENTE
+  COMPLETADA
+}
+
+model CarePlanItem {
+  id            String             @id @default(uuid())
+  admissionId   String
+  admission     Admission          @relation(fields: [admissionId], references: [id])
+  description   String
+  scheduledFor  DateTime?
+  status        CarePlanItemStatus @default(PENDIENTE)
+  createdById   String
+  createdBy     User               @relation(fields: [createdById], references: [id], name: "CarePlanCreator")
+  completedById String?
+  completedBy   User?              @relation(fields: [completedById], references: [id], name: "CarePlanCompleter")
+  completedAt   DateTime?
+  createdAt     DateTime           @default(now())
+}
+
+model MedicationAdministration {
+  id                 String           @id @default(uuid())
+  prescriptionItemId String
+  prescriptionItem   PrescriptionItem @relation(fields: [prescriptionItemId], references: [id])
+  admissionId        String?
+  admission          Admission?       @relation(fields: [admissionId], references: [id])
+  administeredById   String
+  administeredBy     User             @relation(fields: [administeredById], references: [id], name: "MedicationAdministrator")
+  administeredAt     DateTime         @default(now())
+  notes              String?
 }
 
 // ──────────────────────────────────────────────────────────────────────────

@@ -1,22 +1,31 @@
-import { useState } from 'react';
-import { Patient, searchPatients } from '../services/patients';
+import { useEffect, useState } from 'react';
+import { Patient, getPatient, searchPatients } from '../services/patients';
 import { Icon } from './ui/Icon';
 import { EmptyState } from './ui/EmptyState';
 
 interface Props {
   onSelect: (patient: Patient) => void;
   selected?: Patient | null;
+  /** Si se recibe (p. ej. desde la ficha del paciente), precarga ese paciente al montar. */
+  initialPatientId?: string;
 }
 
 /**
  * Componente provisional: busca por documento/nombre y permite elegir un paciente.
  * Se reemplazará por un selector más completo en el frontend oficial.
  */
-export function PatientPicker({ onSelect, selected }: Props) {
+export function PatientPicker({ onSelect, selected, initialPatientId }: Props) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+
+  useEffect(() => {
+    if (initialPatientId && !selected) {
+      getPatient(initialPatientId).then(onSelect).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPatientId]);
 
   async function handleSearch() {
     if (!query.trim()) return;

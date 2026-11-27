@@ -1,29 +1,60 @@
 import { FormEvent, useState } from 'react';
-import { NursingNote, createNursingNote, listNotesByAdmission } from '../services/nursing';
+import {
+  CarePlanItem,
+  MedicationAdministration,
+  NursingNote,
+  completeCarePlanItem,
+  createCarePlanItem,
+  createMedicationAdministration,
+  createNursingNote,
+  listCarePlanByAdmission,
+  listMedicationAdministrationsByAdmission,
+  listNotesByAdmission,
+} from '../services/nursing';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export function NursingPage() {
   const [admissionId, setAdmissionId] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [notes, setNotes] = useState<NursingNote[]>([]);
+  const [carePlan, setCarePlan] = useState<CarePlanItem[]>([]);
+  const [administrations, setAdministrations] = useState<MedicationAdministration[]>([]);
+
   const [observation, setObservation] = useState('');
   const [temperature, setTemperature] = useState('');
   const [bloodPressure, setBloodPressure] = useState('');
+
+  const [taskDescription, setTaskDescription] = useState('');
+  const [prescriptionItemId, setPrescriptionItemId] = useState('');
+  const [administrationNotes, setAdministrationNotes] = useState('');
+
   const [error, setError] = useState<string | null>(null);
+
+  async function loadAll(id: string) {
+    const [notesData, carePlanData, adminData] = await Promise.all([
+      listNotesByAdmission(id),
+      listCarePlanByAdmission(id).catch(() => []),
+      listMedicationAdministrationsByAdmission(id).catch(() => []),
+    ]);
+    setNotes(notesData);
+    setCarePlan(carePlanData);
+    setAdministrations(adminData);
+  }
 
   async function handleLoad(event: FormEvent) {
     event.preventDefault();
     if (!admissionId.trim()) return;
     setError(null);
     try {
-      const data = await listNotesByAdmission(admissionId.trim());
-      setNotes(data);
+      await loadAll(admissionId.trim());
+      setLoaded(true);
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'No se encontraron notas para esa admisión.');
+      setError(err?.response?.data?.message ?? 'No se encontró información para esa admisión.');
     }
   }
 
-  async function handleCreate(event: FormEvent) {
+  async function handleCreateNote(event: FormEvent) {
     event.preventDefault();
     if (!admissionId.trim() || !observation.trim()) return;
     setError(null);
@@ -40,10 +71,45 @@ export function NursingPage() {
       setObservation('');
       setTemperature('');
       setBloodPressure('');
-      const data = await listNotesByAdmission(admissionId.trim());
-      setNotes(data);
+      await loadAll(admissionId.trim());
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar la nota.');
+    }
+  }
+
+  async function handleCreateTask(event: FormEvent) {
+    event.preventDefault();
+    if (!taskDescription.trim()) return;
+    setError(null);
+    try {
+      await createCarePlanItem({ admissionId: admissionId.trim(), description: taskDescription.trim() });
+      setTaskDescription('');
+      await loadAll(admissionId.trim());
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'No se pudo registrar la tarea.');
+    }
+  }
+
+  async function handleCompleteTask(id: string) {
+    await completeCarePlanItem(id);
+    await loadAll(admissionId.trim());
+  }
+
+  async function handleRegisterAdministration(event: FormEvent) {
+    event.preventDefault();
+    if (!prescriptionItemId.trim()) return;
+    setError(null);
+    try {
+      await createMedicationAdministration({
+        prescriptionItemId: prescriptionItemId.trim(),
+        admissionId: admissionId.trim(),
+        notes: administrationNotes || undefined,
+      });
+      setPrescriptionItemId('');
+      setAdministrationNotes('');
+      await loadAll(admissionId.trim());
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'No se pudo registrar la administración.');
     }
   }
 
@@ -53,8 +119,8 @@ export function NursingPage() {
         eyebrow="Atención clínica"
         eyebrowIcon="heart-pulse"
         title="Enfermería"
-        description="Registro de observaciones, signos vitales y seguimiento por admisión."
-        notice="Interfaz provisional — el backend solo permite listar notas por ID de admisión (no hay todavía un endpoint para listar admisiones por paciente), así que aquí se ingresa manualmente. Los signos vitales son un objeto libre (temperatura/presión arterial como ejemplo), sin estructura formal todavía."
+        description="Notas de enfermería, tablero de tareas del turno (kardex) y registro de administración de medicamentos (MAR), por admisión."
+        notice="Interfaz provisional — el backend solo permite consultar por ID de admisión (no hay todavía un endpoint para listar admisiones por paciente). El kardex es una lista simple de tareas, no un plan de cuidados clínico estructurado."
       />
 
       <form className="toolbar" onSubmit={handleLoad}>
@@ -62,15 +128,90 @@ export function NursingPage() {
           <label htmlFor="admissionId">ID de admisión</label>
           <input id="admissionId" value={admissionId} onChange={(e) => setAdmissionId(e.target.value)} />
         </div>
-        <button className="btn-secondary" type="submit">Cargar notas</button>
+        <button className="btn-secondary" type="submit">Cargar</button>
       </form>
 
       {error && <p className="error-text">{error}</p>}
 
-      {admissionId && (
+      {loaded && (
         <>
-          <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 480 }}>
-            <h2>Nueva nota de enfermería</h2>
+          <div className="section-title-row section-gap">
+            <h2>Tablero de tareas del turno (kardex)</h2>
+          </div>
+
+          <form className="toolbar" onSubmit={handleCreateTask}>
+            <div className="field">
+              <label htmlFor="task">Nueva tarea</label>
+              <input id="task" required value={taskDescription} onChange={(e) => setTaskDescription(e.target.value)} />
+            </div>
+            <button className="btn-primary" type="submit">Agregar</button>
+          </form>
+
+          {carePlan.length > 0 ? (
+            <table className="simple-table">
+              <thead><tr><th>Tarea</th><th>Estado</th><th></th></tr></thead>
+              <tbody>
+                {carePlan.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.description}</td>
+                    <td>
+                      <span className={`badge ${item.status === 'COMPLETADA' ? 'badge-success' : 'badge-warning'}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td>
+                      {item.status === 'PENDIENTE' && (
+                        <button className="btn-ghost" onClick={() => handleCompleteTask(item.id)}>Marcar completada</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <EmptyState icon="clipboard" title="Sin tareas" description="No hay tareas registradas para esta admisión." />
+          )}
+
+          <div className="section-title-row section-gap">
+            <h2>Administración de medicamentos (MAR)</h2>
+            <span className="section-sub">Registra cada dosis aplicada (ya dispensada por farmacia)</span>
+          </div>
+
+          <form className="toolbar" onSubmit={handleRegisterAdministration}>
+            <div className="field">
+              <label htmlFor="itemId">ID del ítem de prescripción</label>
+              <input id="itemId" required value={prescriptionItemId} onChange={(e) => setPrescriptionItemId(e.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor="adminNotes">Notas (opcional)</label>
+              <input id="adminNotes" value={administrationNotes} onChange={(e) => setAdministrationNotes(e.target.value)} />
+            </div>
+            <button className="btn-primary" type="submit">Registrar administración</button>
+          </form>
+
+          {administrations.length > 0 ? (
+            <table className="simple-table">
+              <thead><tr><th>Medicamento</th><th>Hora</th><th>Notas</th></tr></thead>
+              <tbody>
+                {administrations.map((a) => (
+                  <tr key={a.id}>
+                    <td>{a.prescriptionItem?.medication?.name ?? a.prescriptionItem?.freeTextDrug ?? a.prescriptionItemId}</td>
+                    <td>{new Date(a.administeredAt).toLocaleString('es-CO')}</td>
+                    <td>{a.notes ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <EmptyState icon="pill" title="Sin administraciones" description="No se han registrado dosis administradas para esta admisión." />
+          )}
+
+          <div className="section-title-row section-gap">
+            <h2>Notas de enfermería</h2>
+          </div>
+
+          <form className="card" onSubmit={handleCreateNote} style={{ maxWidth: 480 }}>
+            <h2 style={{ fontSize: '0.95rem' }}>Nueva nota</h2>
             <div className="field">
               <label htmlFor="observation">Observación</label>
               <input id="observation" required value={observation} onChange={(e) => setObservation(e.target.value)} />

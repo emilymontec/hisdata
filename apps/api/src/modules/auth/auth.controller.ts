@@ -6,6 +6,7 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { VerifyLoginChallengeDto } from './dto/verify-login-challenge.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -17,6 +18,13 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body() dto: LoginDto, @Ip() ip: string) {
     return this.authService.login(dto, ip);
+  }
+
+  @Public()
+  @Post('login/verify-2fa')
+  @HttpCode(HttpStatus.OK)
+  verifyTwoFactor(@Body() dto: VerifyLoginChallengeDto, @Ip() ip: string) {
+    return this.authService.verifyLoginChallenge(dto, ip);
   }
 
   @Public()

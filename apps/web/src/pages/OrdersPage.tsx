@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { PatientPicker } from '../components/PatientPicker';
 import { CreateOrderInput, MedicalOrder, createOrder, listOrdersByPatient } from '../services/orders';
 import { Patient } from '../services/patients';
@@ -8,6 +9,7 @@ import { Icon } from '../components/ui/Icon';
 
 export function OrdersPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [orders, setOrders] = useState<MedicalOrder[]>([]);
   const [type, setType] = useState<CreateOrderInput['type']>('LABORATORY');
@@ -52,7 +54,11 @@ export function OrdersPage() {
         notice="Interfaz provisional."
       />
 
-      <PatientPicker onSelect={load} selected={patient} />
+      <PatientPicker
+        onSelect={load}
+        selected={patient}
+        initialPatientId={searchParams.get('paciente') ?? undefined}
+      />
 
       {patient && (
         <>

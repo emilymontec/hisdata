@@ -18,7 +18,11 @@ export class CertificatesService {
 
   async create(dto: CreateCertificateDto, issuedById: string) {
     const certificate = await this.prisma.certificate.create({
-      data: { ...dto, issuedById },
+      data: {
+        ...dto,
+        issuedById,
+        patientAcceptedAt: dto.patientAcceptedAt ? new Date(dto.patientAcceptedAt) : undefined,
+      },
     });
 
     await this.auditService.record({

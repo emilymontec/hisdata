@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ChangeOwnPasswordDto } from './dto/change-own-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -11,6 +12,14 @@ import { UsersService } from './users.service';
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Patch('me/password')
+  async changeOwnPassword(
+    @Body() dto: ChangeOwnPasswordDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    await this.usersService.changeOwnPassword(actor.id, dto.currentPassword, dto.newPassword);
+  }
 
   @Roles('ADMIN')
   @Post()

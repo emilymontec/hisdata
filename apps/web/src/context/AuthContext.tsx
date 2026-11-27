@@ -9,10 +9,16 @@ interface SessionUser {
   role: string;
 }
 
+interface LoginResult {
+  requiresTwoFactor: boolean;
+  challengeId?: string;
+}
+
 interface AuthState {
   user: SessionUser | null;
   mustChangePassword: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  verifyTwoFactor: (challengeId: string, code: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -22,8 +28,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [mustChangePassword, setMustChangePassword] = useState(false);
 
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string): Promise<LoginResult> {
     const { data } = await api.post('/auth/login', { email, password });
+
+    // Roles sensibles (ej. ADMIN) exigen un segundo factor por correo: el backend no
+    // entrega tokens todavía, solo un challengeId para verificar el código enviado.
+    if (data.requiresTwoFactor) {
+      return { requiresTwoFactor: true, challengeId: data.challengeId };
+    }
+
+    setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    setUser(data.user);
+    setMustChangePassword(data.mustChangePassword);
+    return { requiresTwoFactor: false };
+  }
+
+  async function verifyTwoFactor(challengeId: string, code: string) {
+    const { data } = await api.post('/auth/login/verify-2fa', { challengeId, code });
     setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     setUser(data.user);
     setMustChangePassword(data.mustChangePassword);
@@ -35,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, mustChangePassword, login, logout }}>
+    <AuthContext.Provider value={{ user, mustChangePassword, login, verifyTwoFactor, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AdmissionsService } from './admissions.service';
 import { CreateAdmissionDto } from './dto/create-admission.dto';
 import { TransferDto } from './dto/transfer.dto';
+import { CreateWardDto } from './dto/create-ward.dto';
+import { CreateBedDto } from './dto/create-bed.dto';
 
 @ApiTags('admissions')
 @ApiBearerAuth()
@@ -38,5 +40,29 @@ export class AdmissionsController {
   @Patch(':id/egreso')
   discharge(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
     return this.admissionsService.discharge(id, actor.id);
+  }
+
+  // ── Estructura física (solo ADMIN) ──────────────────────────────────────
+
+  @Roles('ADMIN')
+  @Post('estructura/pabellones')
+  createWard(@Body() dto: CreateWardDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.admissionsService.createWard(dto, actor.id);
+  }
+
+  @Roles('ADMIN')
+  @Post('estructura/pabellones/:wardId/camas')
+  createBed(
+    @Param('wardId') wardId: string,
+    @Body() dto: CreateBedDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.admissionsService.createBed(wardId, dto, actor.id);
+  }
+
+  @Roles('ADMIN')
+  @Delete('estructura/camas/:bedId')
+  deleteBed(@Param('bedId') bedId: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.admissionsService.deleteBed(bedId, actor.id);
   }
 }

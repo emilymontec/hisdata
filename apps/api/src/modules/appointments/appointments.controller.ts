@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto';
+import { CreateWaitlistEntryDto } from './dto/create-waitlist-entry.dto';
 
 @ApiTags('appointments')
 @ApiBearerAuth()
@@ -58,5 +59,31 @@ export class AppointmentsController {
   @Patch(':id/completar')
   complete(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
     return this.appointmentsService.complete(id, actor.id);
+  }
+
+  // ── Lista de espera ─────────────────────────────────────────────────────
+
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO')
+  @Post('lista-espera')
+  addToWaitlist(@Body() dto: CreateWaitlistEntryDto, @CurrentUser() actor: AuthenticatedUser) {
+    return this.appointmentsService.addToWaitlist(dto, actor.id);
+  }
+
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO')
+  @Get('lista-espera')
+  listWaitlist() {
+    return this.appointmentsService.listWaitlist();
+  }
+
+  @Roles('ADMIN', 'ADMINISTRATIVO')
+  @Patch('lista-espera/:id/agendada')
+  markWaitlistScheduled(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.appointmentsService.removeFromWaitlist(id, 'SCHEDULED', actor.id);
+  }
+
+  @Roles('ADMIN', 'ADMINISTRATIVO')
+  @Patch('lista-espera/:id/cancelar')
+  cancelWaitlistEntry(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.appointmentsService.removeFromWaitlist(id, 'CANCELLED', actor.id);
   }
 }
