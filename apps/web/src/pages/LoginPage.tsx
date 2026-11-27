@@ -10,6 +10,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [debugCode, setDebugCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,6 +22,8 @@ export function LoginPage() {
       const result = await login(email, password);
       if (result.requiresTwoFactor && result.challengeId) {
         setChallengeId(result.challengeId);
+        setDebugCode(result.debugCode ?? null);
+        setCode(result.debugCode ?? '');
       } else {
         navigate('/');
       }
@@ -53,8 +56,16 @@ export function LoginPage() {
           <div className="auth-brand-mark">H</div>
           <div className="brand">Verifica tu identidad</div>
           <p className="subtitle">
-            Tu rol requiere un segundo factor. Enviamos un código de 6 dígitos a tu correo.
+            {debugCode
+              ? 'Código temporal de verificación para este entorno de desarrollo:'
+              : 'Tu rol requiere un segundo factor. Enviamos un código de 6 dígitos a tu correo.'}
           </p>
+
+          {debugCode && (
+            <p className="auth-footnote">
+              Código local: <strong>{debugCode}</strong>
+            </p>
+          )}
 
           {error && (
             <p className="error-text">
@@ -80,7 +91,15 @@ export function LoginPage() {
           </button>
 
           <p className="auth-footnote">
-            <button type="button" className="btn-ghost" onClick={() => setChallengeId(null)}>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setChallengeId(null);
+                setDebugCode(null);
+                setCode('');
+              }}
+            >
               Volver
             </button>
           </p>

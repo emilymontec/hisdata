@@ -12,6 +12,7 @@ interface SessionUser {
 interface LoginResult {
   requiresTwoFactor: boolean;
   challengeId?: string;
+  debugCode?: string;
 }
 
 interface AuthState {
@@ -31,10 +32,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(email: string, password: string): Promise<LoginResult> {
     const { data } = await api.post('/auth/login', { email, password });
 
-    // Roles sensibles (ej. ADMIN) exigen un segundo factor por correo: el backend no
-    // entrega tokens todavía, solo un challengeId para verificar el código enviado.
+    // Roles sensibles (ej. ADMIN) exigen un segundo factor: en desarrollo el backend
+    // también puede devolver el código para probar el flujo sin un proveedor de correo.
     if (data.requiresTwoFactor) {
-      return { requiresTwoFactor: true, challengeId: data.challengeId };
+      return {
+        requiresTwoFactor: true,
+        challengeId: data.challengeId,
+        ...(import.meta.env.DEV && data.debugCode ? { debugCode: data.debugCode } : {}),
+      };
     }
 
     setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });

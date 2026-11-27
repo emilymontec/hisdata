@@ -95,13 +95,21 @@ export class AuthService {
     });
 
     if (SENSITIVE_ROLES.includes(user.role.code)) {
-      const challenge = await this.createLoginChallenge(user.id, user.email, user.firstName);
+      const { challenge, code } = await this.createLoginChallenge(
+        user.id,
+        user.email,
+        user.firstName,
+      );
       await this.auditService.record({
         actorUserId: user.id,
         action: 'LOGIN_CHALLENGE_SENT',
         ipAddress,
       });
-      return { requiresTwoFactor: true, challengeId: challenge.id };
+      return {
+        requiresTwoFactor: true,
+        challengeId: challenge.id,
+        ...(this.configService.get('NODE_ENV') === 'development' ? { debugCode: code } : {}),
+      };
     }
 
     return this.completeLogin(user, ipAddress);
@@ -163,7 +171,7 @@ export class AuthService {
         'Si no intentaste iniciar sesión, ignora este mensaje y contacta al administrador.',
     });
 
-    return challenge;
+    return { challenge, code };
   }
 
   private async completeLogin(
