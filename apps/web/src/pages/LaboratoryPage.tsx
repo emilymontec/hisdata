@@ -73,7 +73,6 @@ export function LaboratoryPage() {
         eyebrowIcon="flask"
         title="Laboratorio clínico"
         description="Seguimiento de solicitudes, muestras y resultados de laboratorio."
-        notice="Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas)."
       />
 
       <form className="toolbar" onSubmit={handleLoad}>

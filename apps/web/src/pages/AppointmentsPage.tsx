@@ -102,7 +102,6 @@ export function AppointmentsPage() {
         eyebrowIcon="calendar"
         title="Citas y agenda"
         description="Programación, consulta y cancelación de citas por paciente."
-        notice="Sin selector de profesional todavía — se usa el usuario con sesión activa como profesional de la cita hasta que se agregue ese selector."
       />
 
       <PatientPicker onSelect={loadAppointments} selected={patient} />

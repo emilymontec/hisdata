@@ -135,8 +135,6 @@ export function PatientProfilePage() {
             ? `${patient.documentType} ${patient.documentNumber} · ${age !== null ? `${age} años` : 'edad no calculable'} · ${patient.sex}`
             : undefined
         }
-        notice="Ficha resumida provisional: combina en el cliente la información de los módulos ya existentes. Alergias, alertas clínicas y estado actual (ambulatorio/urgencias/hospitalizado) todavía no tienen un campo en el modelo de datos — ver docs/gestion/decisiones-pendientes.md."
-        noticeVariant="warning"
       />
 
       {error && <p className="error-text">{error}</p>}

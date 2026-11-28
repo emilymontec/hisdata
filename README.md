@@ -138,6 +138,17 @@ npm run dev:web   # Frontend: http://localhost:5173
 Interactive API documentation (outside production): http://localhost:3000/api/docs
 Seeded user (development only): `admin@hisdata.local` / `CambiarEsta123!` — the system requires a password change on first sign-in.
 
+The seed also creates demo users for the remaining roles (development only, no password change required), so you can verify cross-area information sharing:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| MEDICO | `medico@hisdata.local` | `MedicoDemo123!` |
+| ENFERMERIA | `enfermeria@hisdata.local` | `EnfermeriaDemo123!` |
+| ADMINISTRATIVO | `administrativo@hisdata.local` | `AdminDemo123!` |
+| AUDITOR | `auditor@hisdata.local` | `AuditorDemo123!` |
+
+The seed prints a demo admission ID (patient Carlos Mendoza). Paste it into the **Nursing** module: a nurse registers vital signs and, because the view self-refreshes every few seconds, a doctor viewing the same admission sees the update almost live.
+
 ---
 
 ## File Structure

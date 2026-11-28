@@ -117,8 +117,6 @@ export function EmergencyPage() {
         eyebrowIcon="heart-pulse"
         title="Tablero de urgencias"
         description="Pacientes activos ordenados por nivel de triage y tiempo de espera."
-        notice="El nivel de triage SIEMPRE lo asigna manualmente el personal clínico — el sistema nunca lo calcula ni lo sugiere automáticamente. El tablero se actualiza cada 30 segundos."
-        noticeVariant="warning"
       />
 
       {error && <p className="error-text">{error}</p>}

@@ -51,7 +51,6 @@ export function ConsultationsPage() {
         eyebrowIcon="stethoscope"
         title="Consultas médicas"
         description="Registro de hallazgos, plan y seguimiento de consultas por paciente, en formato de nota de evolución (SOAP)."
-        notice="Interfaz provisional — sin vínculo a una cita específica todavía. Los campos se aproximan a un formato SOAP (Subjetivo/Objetivo/Análisis/Plan), pero el modelo de datos actual solo tiene tres campos (motivo, hallazgos y plan); formalizar las 4 secciones requiere validación clínica."
       />
 
       <PatientPicker

@@ -92,7 +92,6 @@ export function AdmissionsPage() {
         eyebrowIcon="bed"
         title="Admisiones, traslados y egresos"
         description="Registro de ingresos y consulta de disponibilidad de camas por pabellón."
-        notice="Interfaz provisional — no existe un listado de admisiones por paciente en el backend todavía, así que el traslado/egreso se gestiona por ID de admisión (el que arroja este formulario al admitir, o uno conocido)."
       />
 
       {(error || success) && (

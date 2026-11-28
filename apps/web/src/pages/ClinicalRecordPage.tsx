@@ -90,7 +90,6 @@ export function ClinicalRecordPage() {
         eyebrowIcon="file-text"
         title="Historia clínica"
         description="Notas clínicas y diagnósticos asociados al paciente, con trazabilidad de accesos."
-        notice="Interfaz provisional — toda lectura de este módulo queda registrada en auditoría, como exige el diseño del backend."
       />
 
       <PatientPicker

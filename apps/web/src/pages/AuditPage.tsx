@@ -48,7 +48,6 @@ export function AuditPage() {
         eyebrowIcon="shield"
         title="Auditoría y seguridad"
         description="Trazabilidad de accesos y acciones sensibles sobre entidades del sistema."
-        notice="Interfaz provisional — consulta de solo lectura."
       />
 
       <form

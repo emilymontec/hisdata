@@ -31,7 +31,6 @@ export function NotificationsPage() {
         eyebrowIcon="bell"
         title="Notificaciones"
         description="Avisos internos y recordatorios asociados a tu usuario."
-        notice="Interfaz provisional — solo canal interno (IN_APP); el canal EMAIL todavía no envía nada realmente (pendiente de proveedor de correo, ver pendientes manuales)."
       />
 
       {notifications.length > 0 ? (

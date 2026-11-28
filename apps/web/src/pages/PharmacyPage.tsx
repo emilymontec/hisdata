@@ -59,7 +59,6 @@ export function PharmacyPage() {
         eyebrowIcon="capsule"
         title="Farmacia"
         description="Catálogo de medicamentos e inventario farmacéutico."
-        notice="Interfaz provisional — cubre catálogo e ingreso de stock."
         actions={
           <Link to="/farmacia/dispensacion" className="btn-primary">
             Ir a dispensación

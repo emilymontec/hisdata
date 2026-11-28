@@ -72,7 +72,6 @@ export function PatientsPage() {
         eyebrowIcon="users"
         title="Pacientes"
         description="Registro, búsqueda y consulta de información de identificación y contacto."
-        notice="Cubre registro y búsqueda básica; funcionalidades más avanzadas (fusión de duplicados, historial de cambios) se agregan en incrementos posteriores."
         actions={
           <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>
             <Icon name="plus" size={14} />

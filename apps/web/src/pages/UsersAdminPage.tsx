@@ -75,7 +75,6 @@ export function UsersAdminPage() {
         eyebrowIcon="users"
         title="Usuarios y roles"
         description="Creación, desactivación y asignación de roles del personal con acceso a H.I.S.DATA."
-        notice="Interfaz provisional — la contraseña temporal se entrega aquí mismo; el usuario debe cambiarla en su primer ingreso (flujo de 'olvidé mi contraseña')."
         actions={
           <button className="btn-primary" type="button" onClick={() => setShowForm((v) => !v)}>
             {showForm ? 'Cancelar' : '+ Nuevo usuario'}

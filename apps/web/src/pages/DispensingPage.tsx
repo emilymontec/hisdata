@@ -40,7 +40,6 @@ export function DispensingPage() {
         eyebrowIcon="capsule"
         title="Dispensación de medicamentos"
         description="Entrega de medicamentos a partir de prescripciones activas del paciente."
-        notice="Interfaz provisional — descuenta stock por lote (FIFO por vencimiento) según la lógica ya implementada en el backend; no valida todavía existencias previas a confirmar el envío."
       />
 
       <PatientPicker onSelect={load} selected={patient} />

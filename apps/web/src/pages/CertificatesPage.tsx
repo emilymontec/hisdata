@@ -65,7 +65,6 @@ export function CertificatesPage() {
         eyebrowIcon="badge-check"
         title="Certificados y remisiones"
         description="Emisión y consulta de documentos autorizados asociados a un paciente."
-        notice="Interfaz provisional — el contenido es texto libre; no hay plantillas formales por tipo de documento todavía (pendiente de definición legal/administrativa)."
       />
 
       <PatientPicker

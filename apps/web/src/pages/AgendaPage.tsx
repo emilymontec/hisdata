@@ -97,7 +97,6 @@ export function AgendaPage() {
         eyebrowIcon="calendar"
         title="Agenda"
         description="Vista diaria o semanal de citas por profesional."
-        notice="Interfaz provisional — no filtra todavía por consultorio/sede (el modelo actual solo asocia citas a un profesional)."
       />
 
       <form className="toolbar" onSubmit={handleSubmit}>

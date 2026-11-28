@@ -55,7 +55,6 @@ export function InventoryPage() {
         eyebrowIcon="package"
         title="Inventario y recursos hospitalarios"
         description="Insumos, equipos y movimientos de existencias."
-        notice="Interfaz provisional."
       />
 
       <form className="card card-sm" onSubmit={handleCreate}>

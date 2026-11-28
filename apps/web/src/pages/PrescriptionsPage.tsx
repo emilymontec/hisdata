@@ -59,7 +59,6 @@ export function PrescriptionsPage() {
         eyebrowIcon="pill"
         title="Prescripciones"
         description="Registro y consulta de prescripciones médicas por paciente."
-        notice="Interfaz provisional — un medicamento por prescripción (texto libre, sin catálogo todavía); no valida interacciones ni dosis máximas (regla clínica pendiente de validación profesional)."
       />
 
       <PatientPicker

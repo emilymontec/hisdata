@@ -58,7 +58,6 @@ export function ImagingPage() {
         eyebrowIcon="scan"
         title="Imagenología"
         description="Consulta y seguimiento de solicitudes de imágenes diagnósticas."
-        notice="Interfaz provisional — se gestiona por ID de solicitud (copiado desde Órdenes médicas). Sin carga de archivos todavía (almacenamiento pendiente de decisión, ver ADR-004)."
       />
 
       <form className="toolbar" onSubmit={handleLoad}>

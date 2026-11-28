@@ -70,6 +70,81 @@ async function main() {
     console.log('Usuario administrador de arranque creado: admin@hisdata.local / CambiarEsta123!');
   }
 
+  // ── Datos de DEMOSTRACIÓN (solo desarrollo) ────────────────────────────
+  // Usuarios con los demás roles, para verificar la información centralizada entre
+  // áreas (ej. enfermería registra signos vitales y el médico los ve casi en vivo).
+  // Estos usuarios NO deben existir en un entorno real.
+  const DEMO_USERS = [
+    { email: 'medico@hisdata.local', firstName: 'Marta', lastName: 'Ríos', role: 'MEDICO', password: 'MedicoDemo123!' },
+    { email: 'enfermeria@hisdata.local', firstName: 'Lucía', lastName: 'Gómez', role: 'ENFERMERIA', password: 'EnfermeriaDemo123!' },
+    { email: 'administrativo@hisdata.local', firstName: 'Diego', lastName: 'Salas', role: 'ADMINISTRATIVO', password: 'AdminDemo123!' },
+    { email: 'auditor@hisdata.local', firstName: 'Ana', lastName: 'Torres', role: 'AUDITOR', password: 'AuditorDemo123!' },
+  ];
+
+  for (const demo of DEMO_USERS) {
+    const role = await prisma.role.findUniqueOrThrow({ where: { code: demo.role } });
+    const existing = await prisma.user.findUnique({ where: { email: demo.email } });
+    if (!existing) {
+      await prisma.user.create({
+        data: {
+          email: demo.email,
+          firstName: demo.firstName,
+          lastName: demo.lastName,
+          passwordHash: await bcrypt.hash(demo.password, 12),
+          roleId: role.id,
+          mustChangePassword: false,
+        },
+      });
+    }
+  }
+  // eslint-disable-next-line no-console
+  console.log(
+    'Usuarios de demostración (solo desarrollo): medico@hisdata.local / MedicoDemo123!, ' +
+      'enfermeria@hisdata.local / EnfermeriaDemo123!, administrativo@hisdata.local / AdminDemo123!, ' +
+      'auditor@hisdata.local / AuditorDemo123!',
+  );
+
+  // Pabellón + cama + paciente + admisión de demostración, para probar el flujo
+  // "enfermería registra signos vitales -> médico los ve en tiempo real".
+  const demoWard = await prisma.ward.upsert({
+    where: { name: 'Hospitalización — Piso 2 (demo)' },
+    update: {},
+    create: { name: 'Hospitalización — Piso 2 (demo)' },
+  });
+  const demoBed = await prisma.bed.upsert({
+    where: { wardId_code: { wardId: demoWard.id, code: '201' } },
+    update: {},
+    create: { wardId: demoWard.id, code: '201' },
+  });
+  const demoPatient = await prisma.patient.upsert({
+    where: { documentType_documentNumber: { documentType: 'CC', documentNumber: '1020304050' } },
+    update: {},
+    create: {
+      documentType: 'CC',
+      documentNumber: '1020304050',
+      firstName: 'Carlos',
+      lastName: 'Mendoza',
+      dateOfBirth: new Date('1978-05-12'),
+      sex: 'M',
+      phone: '3001234567',
+    },
+  });
+
+  let demoAdmission = await prisma.admission.findFirst({
+    where: { patientId: demoPatient.id, status: 'ADMITTED' },
+  });
+  if (!demoAdmission) {
+    demoAdmission = await prisma.admission.create({
+      data: { patientId: demoPatient.id, bedId: demoBed.id, status: 'ADMITTED' },
+    });
+    await prisma.bed.update({ where: { id: demoBed.id }, data: { isOccupied: true } });
+  }
+  // eslint-disable-next-line no-console
+  console.log(
+    `Admisión de demostración (pégala en el módulo Enfermería): ${demoAdmission.id} ` +
+      `— paciente ${demoPatient.firstName} ${demoPatient.lastName} (${demoPatient.id})`,
+  );
+
   for (const entry of CIE10_SAMPLE) {
     await prisma.diagnosisCatalogEntry.upsert({
       where: { code: entry.code },

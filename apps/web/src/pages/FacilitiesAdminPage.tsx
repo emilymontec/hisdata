@@ -60,7 +60,6 @@ export function FacilitiesAdminPage() {
         eyebrowIcon="bed"
         title="Estructura física"
         description="Pabellones y camas disponibles para admisión hospitalaria."
-        notice="Interfaz provisional — todavía no modela sedes ni pisos como entidades propias, solo pabellones y camas."
       />
 
       {error && <p className="error-text">{error}</p>}

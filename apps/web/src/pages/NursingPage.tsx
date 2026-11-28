@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import {
   CarePlanItem,
   MedicationAdministration,
@@ -14,12 +14,17 @@ import {
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 
+/** Intervalo de refresco automático (ms) para que el equipo clínico vea los cambios casi en vivo. */
+const LIVE_REFRESH_MS = 5000;
+
 export function NursingPage() {
   const [admissionId, setAdmissionId] = useState('');
+  const [activeAdmissionId, setActiveAdmissionId] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [notes, setNotes] = useState<NursingNote[]>([]);
   const [carePlan, setCarePlan] = useState<CarePlanItem[]>([]);
   const [administrations, setAdministrations] = useState<MedicationAdministration[]>([]);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [observation, setObservation] = useState('');
   const [temperature, setTemperature] = useState('');
@@ -40,14 +45,27 @@ export function NursingPage() {
     setNotes(notesData);
     setCarePlan(carePlanData);
     setAdministrations(adminData);
+    setLastUpdated(new Date());
   }
+
+  // Refresco automático: si un médico tiene abierta la misma admisión, verá casi en vivo
+  // las notas y signos vitales que registra enfermería (sin recargar la página).
+  useEffect(() => {
+    if (!loaded || !activeAdmissionId) return;
+    const interval = setInterval(() => {
+      loadAll(activeAdmissionId).catch(() => undefined);
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(interval);
+  }, [loaded, activeAdmissionId]);
 
   async function handleLoad(event: FormEvent) {
     event.preventDefault();
     if (!admissionId.trim()) return;
     setError(null);
     try {
-      await loadAll(admissionId.trim());
+      const id = admissionId.trim();
+      await loadAll(id);
+      setActiveAdmissionId(id);
       setLoaded(true);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se encontró información para esa admisión.');
@@ -56,22 +74,22 @@ export function NursingPage() {
 
   async function handleCreateNote(event: FormEvent) {
     event.preventDefault();
-    if (!admissionId.trim() || !observation.trim()) return;
+    if (!activeAdmissionId || !observation.trim()) return;
     setError(null);
     try {
       const vitalSigns: Record<string, unknown> = {};
-      if (temperature) vitalSigns.temperatura = temperature;
+      if (temperature) vitalSigns.temperatura = `${temperature} °C`;
       if (bloodPressure) vitalSigns.presionArterial = bloodPressure;
 
       await createNursingNote({
-        admissionId: admissionId.trim(),
+        admissionId: activeAdmissionId,
         observation: observation.trim(),
         vitalSigns: Object.keys(vitalSigns).length ? vitalSigns : undefined,
       });
       setObservation('');
       setTemperature('');
       setBloodPressure('');
-      await loadAll(admissionId.trim());
+      await loadAll(activeAdmissionId);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar la nota.');
     }
@@ -82,9 +100,9 @@ export function NursingPage() {
     if (!taskDescription.trim()) return;
     setError(null);
     try {
-      await createCarePlanItem({ admissionId: admissionId.trim(), description: taskDescription.trim() });
+      await createCarePlanItem({ admissionId: activeAdmissionId, description: taskDescription.trim() });
       setTaskDescription('');
-      await loadAll(admissionId.trim());
+      await loadAll(activeAdmissionId);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar la tarea.');
     }
@@ -92,7 +110,7 @@ export function NursingPage() {
 
   async function handleCompleteTask(id: string) {
     await completeCarePlanItem(id);
-    await loadAll(admissionId.trim());
+    await loadAll(activeAdmissionId);
   }
 
   async function handleRegisterAdministration(event: FormEvent) {
@@ -102,16 +120,18 @@ export function NursingPage() {
     try {
       await createMedicationAdministration({
         prescriptionItemId: prescriptionItemId.trim(),
-        admissionId: admissionId.trim(),
+        admissionId: activeAdmissionId,
         notes: administrationNotes || undefined,
       });
       setPrescriptionItemId('');
       setAdministrationNotes('');
-      await loadAll(admissionId.trim());
+      await loadAll(activeAdmissionId);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar la administración.');
     }
   }
+
+  const latestVitals = notes.find((n) => n.vitalSigns && Object.keys(n.vitalSigns).length > 0);
 
   return (
     <div>
@@ -120,7 +140,17 @@ export function NursingPage() {
         eyebrowIcon="heart-pulse"
         title="Enfermería"
         description="Notas de enfermería, tablero de tareas del turno (kardex) y registro de administración de medicamentos (MAR), por admisión."
-        notice="Interfaz provisional — el backend solo permite consultar por ID de admisión (no hay todavía un endpoint para listar admisiones por paciente). El kardex es una lista simple de tareas, no un plan de cuidados clínico estructurado."
+        actions={
+          loaded ? (
+            <span className="live-badge" title={`Se actualiza solo cada ${LIVE_REFRESH_MS / 1000} segundos`}>
+              <span className="live-dot" aria-hidden="true" />
+              En vivo
+              {lastUpdated && (
+                <span className="live-time">· {lastUpdated.toLocaleTimeString('es-CO')}</span>
+              )}
+            </span>
+          ) : undefined
+        }
       />
 
       <form className="toolbar" onSubmit={handleLoad}>
@@ -135,6 +165,25 @@ export function NursingPage() {
 
       {loaded && (
         <>
+          {latestVitals && (
+            <div className="card live-vitals">
+              <div className="card-title-row">
+                <h2>Signos vitales más recientes</h2>
+                <span className="section-sub">
+                  Registrado {new Date(latestVitals.createdAt).toLocaleString('es-CO')}
+                </span>
+              </div>
+              <div className="vitals-grid">
+                {Object.entries(latestVitals.vitalSigns ?? {}).map(([key, value]) => (
+                  <div key={key} className="vital-item">
+                    <span className="vital-label">{key}</span>
+                    <span className="vital-value">{String(value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="section-title-row section-gap">
             <h2>Tablero de tareas del turno (kardex)</h2>
           </div>
@@ -237,7 +286,11 @@ export function NursingPage() {
             {notes.map((n) => (
               <div key={n.id} className="card section-gap">
                 <p>{n.observation}</p>
-                {n.vitalSigns && <p className="badge">{JSON.stringify(n.vitalSigns)}</p>}
+                {n.vitalSigns && Object.keys(n.vitalSigns).length > 0 && (
+                  <p className="badge">
+                    {Object.entries(n.vitalSigns).map(([k, v]) => `${k}: ${v}`).join(' · ')}
+                  </p>
+                )}
                 <p className="badge">{new Date(n.createdAt).toLocaleString('es-CO')}</p>
               </div>
             ))}

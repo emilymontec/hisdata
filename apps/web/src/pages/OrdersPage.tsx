@@ -51,7 +51,6 @@ export function OrdersPage() {
         eyebrowIcon="clipboard"
         title="Órdenes médicas"
         description="Solicitud y seguimiento de exámenes y procedimientos."
-        notice="Interfaz provisional."
       />
 
       <PatientPicker
