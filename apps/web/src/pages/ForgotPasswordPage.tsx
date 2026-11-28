@@ -56,7 +56,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="auth-screen">
       <div className="auth-card">
-        <div className="auth-brand-mark">H</div>
+        <div className="auth-product">H.I.S.DATA</div>
         <div className="brand">Recuperar contraseña</div>
         <p className="subtitle">
           {step === 'solicitar'

@@ -74,7 +74,7 @@ export function UsersAdminPage() {
         eyebrow="Administración"
         eyebrowIcon="users"
         title="Usuarios y roles"
-        description="Creación, desactivación y asignación de roles del personal con acceso a HISDATA."
+        description="Creación, desactivación y asignación de roles del personal con acceso a H.I.S.DATA."
         notice="Interfaz provisional — la contraseña temporal se entrega aquí mismo; el usuario debe cambiarla en su primer ingreso (flujo de 'olvidé mi contraseña')."
         actions={
           <button className="btn-primary" type="button" onClick={() => setShowForm((v) => !v)}>
@@ -86,7 +86,7 @@ export function UsersAdminPage() {
       {success && <p className="success-text">{success}</p>}
 
       {showForm && (
-        <form className="card" onSubmit={handleCreate} style={{ maxWidth: 520 }}>
+        <form className="card card-lg" onSubmit={handleCreate}>
           <h2>Nuevo usuario</h2>
           {error && <p className="error-text">{error}</p>}
           <div className="form-grid">
@@ -129,40 +129,42 @@ export function UsersAdminPage() {
       )}
 
       {users.length > 0 ? (
-        <table className="simple-table section-gap">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Correo</th>
-              <th>Rol</th>
-              <th>Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.firstName} {u.lastName}</td>
-                <td>{u.email}</td>
-                <td>
-                  <select value={u.roleCode} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                    ))}
-                  </select>
-                </td>
-                <td><span className={statusBadge(u.status)}>{u.status}</span></td>
-                <td>
-                  {u.status === 'ACTIVE' ? (
-                    <button className="btn-ghost" onClick={() => handleStatusChange(u.id, 'SUSPENDED')}>Suspender</button>
-                  ) : (
-                    <button className="btn-secondary" onClick={() => handleStatusChange(u.id, 'ACTIVE')}>Reactivar</button>
-                  )}
-                </td>
+        <div className="table-wrap section-gap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.firstName} {u.lastName}</td>
+                  <td>{u.email}</td>
+                  <td>
+                    <select value={u.roleCode} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td><span className={statusBadge(u.status)}>{u.status}</span></td>
+                  <td>
+                    {u.status === 'ACTIVE' ? (
+                      <button className="btn-ghost" onClick={() => handleStatusChange(u.id, 'SUSPENDED')}>Suspender</button>
+                    ) : (
+                      <button className="btn-secondary" onClick={() => handleStatusChange(u.id, 'ACTIVE')}>Reactivar</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="section-gap">
           <EmptyState icon="users" title="Sin usuarios" description="No hay usuarios registrados todavía." />

@@ -80,7 +80,7 @@ export function ImagingPage() {
           )}
 
           {isMedico && request.status === 'IN_PROGRESS' && !request.report && (
-            <form onSubmit={handleReport} className="section-gap" style={{ maxWidth: 480 }}>
+            <form onSubmit={handleReport} className="section-gap card-md">
               <h2>Registrar informe</h2>
               <div className="field">
                 <label htmlFor="findings">Hallazgos</label>

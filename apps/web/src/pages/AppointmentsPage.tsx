@@ -109,7 +109,7 @@ export function AppointmentsPage() {
 
       {patient && (
         <>
-          <div className="card section-gap" style={{ maxWidth: 480 }}>
+          <div className="card section-gap card-md">
             <h2>Lista de espera</h2>
             <p className="text-muted" style={{ fontSize: '0.85rem' }}>
               Sin cupo disponible ahora mismo? Agrega a {patient.firstName} a la lista de espera.
@@ -123,7 +123,7 @@ export function AppointmentsPage() {
             </button>
           </div>
 
-          <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 480 }}>
+          <form className="card section-gap card-md" onSubmit={handleCreate}>
             <h2>Nueva cita</h2>
             {error && <p className="error-text">{error}</p>}
             <div className="field">
@@ -153,37 +153,39 @@ export function AppointmentsPage() {
             <button className="btn-primary" type="submit">Programar cita</button>
           </form>
 
-          <table className="simple-table section-gap">
-            <thead>
-              <tr>
-                <th>Inicio</th>
-                <th>Fin</th>
-                <th>Estado</th>
-                <th>Motivo</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {appointments.map((a) => (
-                <tr key={a.id}>
-                  <td>{new Date(a.startsAt).toLocaleString('es-CO')}</td>
-                  <td>{new Date(a.endsAt).toLocaleString('es-CO')}</td>
-                  <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
-                  <td>{a.reason ?? '—'}</td>
-                  <td>
-                    {['SCHEDULED', 'CONFIRMED'].includes(a.status) && (
-                      <button className="btn-secondary" onClick={() => handleCancel(a.id)}>
-                        Cancelar
-                      </button>
-                    )}
-                  </td>
+          <div className="table-wrap section-gap">
+            <table className="simple-table">
+              <thead>
+                <tr>
+                  <th>Inicio</th>
+                  <th>Fin</th>
+                  <th>Estado</th>
+                  <th>Motivo</th>
+                  <th></th>
                 </tr>
-              ))}
-              {appointments.length === 0 && (
-                <tr><td colSpan={5}>Este paciente no tiene citas registradas.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {appointments.map((a) => (
+                  <tr key={a.id}>
+                    <td>{new Date(a.startsAt).toLocaleString('es-CO')}</td>
+                    <td>{new Date(a.endsAt).toLocaleString('es-CO')}</td>
+                    <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
+                    <td>{a.reason ?? '—'}</td>
+                    <td>
+                      {['SCHEDULED', 'CONFIRMED'].includes(a.status) && (
+                        <button className="btn-secondary" onClick={() => handleCancel(a.id)}>
+                          Cancelar
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {appointments.length === 0 && (
+                  <tr><td colSpan={5}>Este paciente no tiene citas registradas.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
 
@@ -193,22 +195,24 @@ export function AppointmentsPage() {
       </div>
 
       {waitlist.length > 0 ? (
-        <table className="simple-table">
-          <thead><tr><th>Paciente</th><th>Motivo</th><th>Desde</th><th></th></tr></thead>
-          <tbody>
-            {waitlist.map((w) => (
-              <tr key={w.id}>
-                <td>{w.patient.firstName} {w.patient.lastName}</td>
-                <td>{w.reason ?? '—'}</td>
-                <td>{new Date(w.createdAt).toLocaleDateString('es-CO')}</td>
-                <td>
-                  <button className="btn-ghost" onClick={() => handleMarkScheduled(w.id)}>Ya agendada</button>{' '}
-                  <button className="btn-ghost" onClick={() => handleCancelWaitlist(w.id)}>Quitar</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead><tr><th>Paciente</th><th>Motivo</th><th>Desde</th><th></th></tr></thead>
+            <tbody>
+              {waitlist.map((w) => (
+                <tr key={w.id}>
+                  <td>{w.patient.firstName} {w.patient.lastName}</td>
+                  <td>{w.reason ?? '—'}</td>
+                  <td>{new Date(w.createdAt).toLocaleDateString('es-CO')}</td>
+                  <td>
+                    <button className="btn-ghost" onClick={() => handleMarkScheduled(w.id)}>Ya agendada</button>{' '}
+                    <button className="btn-ghost" onClick={() => handleCancelWaitlist(w.id)}>Quitar</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <EmptyState icon="calendar" title="Lista de espera vacía" description="No hay pacientes esperando cupo en este momento." />
       )}

@@ -22,9 +22,13 @@ export type IconName =
   | 'bell'
   | 'shield'
   | 'chevron-down'
+  | 'chevron-right'
   | 'search'
   | 'log-out'
   | 'menu'
+  | 'x'
+  | 'plus'
+  | 'filter'
   | 'info'
   | 'alert-triangle'
   | 'alert-circle'
@@ -129,6 +133,7 @@ const paths: Record<IconName, JSX.Element> = {
     <path d="M12 3.3 19.5 6v6.1c0 4.6-3 7.9-7.5 9-4.5-1.1-7.5-4.4-7.5-9V6L12 3.3Z" />
   ),
   'chevron-down': <path d="m6 9 6 6 6-6" />,
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />
@@ -142,6 +147,9 @@ const paths: Record<IconName, JSX.Element> = {
     </>
   ),
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  filter: <path d="M3.5 5.5h17l-6.6 7.7v5.6l-3.8 1.7v-7.3L3.5 5.5Z" />,
   info: (
     <>
       <circle cx="12" cy="12" r="8.5" />

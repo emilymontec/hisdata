@@ -42,3 +42,8 @@ export async function updateUser(id: string, input: UpdateUserInput): Promise<Ma
 export async function changeOwnPassword(currentPassword: string, newPassword: string): Promise<void> {
   await api.patch('/users/me/password', { currentPassword, newPassword });
 }
+
+/** Actualiza los datos personales del propio usuario (el correo lo asigna la institución). */
+export async function updateOwnProfile(firstName: string, lastName: string): Promise<void> {
+  await api.patch('/users/me', { firstName, lastName });
+}

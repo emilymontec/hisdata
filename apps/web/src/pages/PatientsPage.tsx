@@ -1,8 +1,10 @@
-import { FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { FormEvent, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Patient, createPatient, searchPatients } from '../services/patients';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Drawer } from '../components/ui/Drawer';
+import { TableSkeleton } from '../components/ui/Skeleton';
 import { Icon } from '../components/ui/Icon';
 
 const EMPTY_FORM = {
@@ -18,7 +20,9 @@ const EMPTY_FORM = {
 };
 
 export function PatientsPage() {
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const queryFromUrl = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(queryFromUrl);
   const [results, setResults] = useState<Patient[]>([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -27,16 +31,24 @@ export function PatientsPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  async function handleSearch() {
+  async function runSearch(term: string) {
     setSearching(true);
     try {
-      const data = await searchPatients(query);
+      const data = await searchPatients(term);
       setResults(data);
       setSearched(true);
     } finally {
       setSearching(false);
     }
   }
+
+  // Búsqueda proveniente del buscador global (topbar) vía ?q=
+  useEffect(() => {
+    if (!queryFromUrl) return;
+    setQuery(queryFromUrl);
+    runSearch(queryFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryFromUrl]);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -62,23 +74,25 @@ export function PatientsPage() {
         description="Registro, búsqueda y consulta de información de identificación y contacto."
         notice="Cubre registro y búsqueda básica; funcionalidades más avanzadas (fusión de duplicados, historial de cambios) se agregan en incrementos posteriores."
         actions={
-          <button type="button" className="btn-primary" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? 'Cancelar' : '+ Nuevo paciente'}
+          <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>
+            <Icon name="plus" size={14} />
+            Nuevo paciente
           </button>
         }
       />
 
       <div className="toolbar">
-        <div className="field">
+        <div className="field" style={{ flex: '1 1 320px' }}>
           <label htmlFor="q">Buscar por documento o nombre</label>
           <input
             id="q"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            onKeyDown={(e) => e.key === 'Enter' && runSearch(query)}
+            placeholder="Ej.: CC 1020304050 o María Gómez"
           />
         </div>
-        <button type="button" className="btn-secondary" onClick={handleSearch} disabled={searching}>
+        <button type="button" className="btn-secondary" onClick={() => runSearch(query)} disabled={searching}>
           <Icon name="search" size={14} />
           {searching ? 'Buscando…' : 'Buscar'}
         </button>
@@ -86,9 +100,23 @@ export function PatientsPage() {
 
       {success && <p className="success-text"><Icon name="check-circle" size={16} />{success}</p>}
 
-      {showForm && (
-        <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 560 }}>
-          <h2>Registrar paciente</h2>
+      <Drawer
+        open={showForm}
+        title="Registrar paciente"
+        subtitle="Los datos de identificación son obligatorios."
+        onClose={() => setShowForm(false)}
+        footer={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setShowForm(false)}>
+              Cancelar
+            </button>
+            <button type="submit" form="patient-create-form" className="btn-primary">
+              Guardar paciente
+            </button>
+          </>
+        }
+      >
+        <form id="patient-create-form" onSubmit={handleCreate}>
           {error && <p className="error-text">{error}</p>}
 
           <div className="form-grid">
@@ -180,44 +208,52 @@ export function PatientsPage() {
               onChange={(e) => setForm({ ...form, address: e.target.value })}
             />
           </div>
-
-          <button className="btn-primary" type="submit">Guardar paciente</button>
         </form>
-      )}
+      </Drawer>
 
-      {results.length > 0 && (
-        <table className="simple-table section-gap">
-          <thead>
-            <tr>
-              <th>Documento</th>
-              <th>Nombre</th>
-              <th>Fecha de nacimiento</th>
-              <th>Teléfono</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.map((p) => (
-              <tr key={p.id}>
-                <td>{p.documentType} {p.documentNumber}</td>
-                <td>
-                  {p.firstName} {p.lastName}{' '}
-                  {p.duplicateOfId && <span className="badge badge-warning">posible duplicado</span>}
-                </td>
-                <td>{p.dateOfBirth?.slice(0, 10)}</td>
-                <td>{p.phone ?? '—'}</td>
-                <td><Link to={`/pacientes/${p.id}`} className="btn-ghost">Ver ficha</Link></td>
+      {searching && <TableSkeleton rows={4} columns={5} />}
+
+      {!searching && results.length > 0 && (
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Documento</th>
+                <th>Nombre</th>
+                <th>Fecha de nacimiento</th>
+                <th>Teléfono</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {results.map((p) => (
+                <tr key={p.id}>
+                  <td className="mono">{p.documentType} {p.documentNumber}</td>
+                  <td>
+                    {p.firstName} {p.lastName}{' '}
+                    {p.duplicateOfId && <span className="badge badge-warning">posible duplicado</span>}
+                  </td>
+                  <td className="tabular-nums">{p.dateOfBirth?.slice(0, 10)}</td>
+                  <td className="tabular-nums">{p.phone ?? '—'}</td>
+                  <td><Link to={`/pacientes/${p.id}`} className="btn-ghost">Ver ficha</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {searched && results.length === 0 && !searching && (
         <EmptyState
           icon="users"
           title="Sin resultados"
-          description="No se encontraron pacientes con ese documento o nombre. Puedes registrar uno nuevo con el botón de arriba."
+          description="No se encontraron pacientes con ese documento o nombre. Puedes registrar uno nuevo."
+          action={
+            <button type="button" className="btn-primary" onClick={() => setShowForm(true)}>
+              <Icon name="plus" size={14} />
+              Nuevo paciente
+            </button>
+          }
         />
       )}
     </div>

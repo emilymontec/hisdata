@@ -21,6 +21,8 @@ interface AuthState {
   login: (email: string, password: string) => Promise<LoginResult>;
   verifyTwoFactor: (challengeId: string, code: string) => Promise<void>;
   logout: () => void;
+  /** Refleja en la sesión los cambios del propio perfil (p. ej. nombre y apellido). */
+  updateProfile: (patch: Partial<SessionUser>) => void;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -60,8 +62,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }
 
+  function updateProfile(patch: Partial<SessionUser>) {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
   return (
-    <AuthContext.Provider value={{ user, mustChangePassword, login, verifyTwoFactor, logout }}>
+    <AuthContext.Provider
+      value={{ user, mustChangePassword, login, verifyTwoFactor, logout, updateProfile }}
+    >
       {children}
     </AuthContext.Provider>
   );

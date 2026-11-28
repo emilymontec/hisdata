@@ -3,3 +3,8 @@ export type { IconName } from './Icon';
 export { PageHeader } from './PageHeader';
 export { EmptyState } from './EmptyState';
 export { StatCard } from './StatCard';
+export { Drawer } from './Drawer';
+export { Skeleton, TableSkeleton, TextSkeleton } from './Skeleton';
+export { Breadcrumbs } from './Breadcrumbs';
+export type { Crumb } from './Breadcrumbs';
+export { FilterBar } from './FilterBar';

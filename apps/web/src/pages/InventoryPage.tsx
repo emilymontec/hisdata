@@ -58,7 +58,7 @@ export function InventoryPage() {
         notice="Interfaz provisional."
       />
 
-      <form className="card" onSubmit={handleCreate} style={{ maxWidth: 420 }}>
+      <form className="card card-sm" onSubmit={handleCreate}>
         <h2>Nuevo ítem</h2>
         {error && <p className="error-text">{error}</p>}
         <div className="field">
@@ -73,21 +73,23 @@ export function InventoryPage() {
       </form>
 
       {items.length > 0 ? (
-        <table className="simple-table section-gap">
-          <thead>
-            <tr><th>Nombre</th><th>Categoría</th><th>Cantidad</th><th></th></tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <td>{i.name}</td>
-                <td>{i.category}</td>
-                <td>{i.quantity}</td>
-                <td><button className="btn-secondary" onClick={() => setMovementFor(i.id)}>Movimiento</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap section-gap">
+          <table className="simple-table">
+            <thead>
+              <tr><th>Nombre</th><th>Categoría</th><th>Cantidad</th><th></th></tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.name}</td>
+                  <td>{i.category}</td>
+                  <td>{i.quantity}</td>
+                  <td><button className="btn-secondary" onClick={() => setMovementFor(i.id)}>Movimiento</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="section-gap">
           <EmptyState icon="package" title="Sin ítems" description="No hay ítems de inventario registrados todavía." />
@@ -95,7 +97,7 @@ export function InventoryPage() {
       )}
 
       {movementFor && (
-        <form className="card section-gap" onSubmit={handleMovement} style={{ maxWidth: 380 }}>
+        <form className="card section-gap card-xs" onSubmit={handleMovement}>
           <h2>Registrar movimiento</h2>
           <div className="field">
             <label htmlFor="type">Tipo</label>

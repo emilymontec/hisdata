@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { Icon, IconName } from '../components/ui/Icon';
 
-const HIGHLIGHTS: { icon: IconName; title: string; description: string }[] = [
+const MODULES: { icon: IconName; title: string; description: string }[] = [
   {
     icon: 'users',
-    title: 'Pacientes e historia clínica',
-    description: 'Registro, búsqueda y consulta centralizada de la información clínica y de contacto.',
+    title: 'Pacientes',
+    description: 'Registro, búsqueda por documento y ficha unificada del paciente.',
   },
   {
     icon: 'calendar',
@@ -13,63 +13,142 @@ const HIGHLIGHTS: { icon: IconName; title: string; description: string }[] = [
     description: 'Programación, reprogramación y seguimiento de citas por profesional.',
   },
   {
+    icon: 'file-text',
+    title: 'Historia clínica',
+    description: 'Notas, diagnósticos y evolución del paciente con trazabilidad.',
+  },
+  {
     icon: 'stethoscope',
-    title: 'Atención asistencial',
-    description: 'Consultas, enfermería, admisiones, urgencias y órdenes médicas en un solo lugar.',
+    title: 'Consultas',
+    description: 'Atención ambulatoria, órdenes médicas y prescripciones.',
+  },
+  {
+    icon: 'heart-pulse',
+    title: 'Urgencias y enfermería',
+    description: 'Triaje, cuidados y administración de medicamentos.',
+  },
+  {
+    icon: 'flask',
+    title: 'Laboratorio e imágenes',
+    description: 'Solicitud, resultado y validación de estudios diagnósticos.',
+  },
+  {
+    icon: 'capsule',
+    title: 'Farmacia e inventario',
+    description: 'Dispensación y control de existencias de medicamentos.',
   },
   {
     icon: 'shield',
-    title: 'Trazabilidad y seguridad',
-    description: 'Control de acceso por rol y auditoría de cada acción sensible sobre los datos.',
+    title: 'Auditoría y roles',
+    description: 'Permisos por rol y registro de cada acción sensible.',
   },
+];
+
+const CAPABILITIES = [
+  'Historia clínica única',
+  'Control de acceso por rol',
+  'Trazabilidad de acciones',
+  'Operación multi-servicio',
+];
+
+const ROLES = [
+  'Administrador/a',
+  'Personal médico',
+  'Enfermería',
+  'Personal administrativo',
+  'Auditoría',
 ];
 
 export function LandingPage() {
   return (
-    <div className="auth-screen" style={{ alignItems: 'flex-start', padding: '3rem 1.5rem' }}>
-      <div style={{ maxWidth: 880, margin: '0 auto', width: '100%' }}>
-        <div className="flex-row" style={{ marginBottom: '1.5rem' }}>
-          <span className="brand-mark" style={{ width: 40, height: 40, fontSize: '1.1rem' }}>H</span>
-          <span style={{ fontWeight: 800, fontSize: '1.25rem' }}>HISDATA</span>
-        </div>
+    <div className="landing">
+      <header className="landing-nav">
+        <span className="landing-logo">H.I.S.DATA</span>
+        <Link to="/login" className="btn-secondary">
+          Iniciar sesión
+        </Link>
+      </header>
 
-        <h1 style={{ fontSize: '2rem', maxWidth: '20ch' }}>
-          Sistema de información hospitalario para centralizar la atención y la gestión clínica
-        </h1>
-        <p className="page-header-description" style={{ maxWidth: '60ch', fontSize: '1rem', marginBottom: '2rem' }}>
-          HISDATA conecta pacientes, agenda, historia clínica, urgencias, farmacia y administración
-          en una sola plataforma, con acceso controlado por rol y trazabilidad de cada acción.
-        </p>
-
-        <div className="flex-row" style={{ marginBottom: '2.5rem' }}>
-          <Link to="/login" className="btn-primary">Iniciar sesión</Link>
-          <span className="text-muted" style={{ fontSize: '0.85rem' }}>
-            Acceso restringido a personal autorizado de la institución.
+      <main className="landing-main">
+        <section className="landing-hero">
+          <span className="landing-pill">
+            <Icon name="shield" size={13} />
+            Uso institucional · acceso por roles
           </span>
-        </div>
+          <h1 className="landing-hero-title">
+            La operación hospitalaria y la historia clínica en una sola plataforma
+          </h1>
+          <p className="landing-hero-lead">
+            H.I.S.DATA conecta pacientes, agenda, historia clínica, urgencias, farmacia y
+            administración con información consistente y trazabilidad de cada acción.
+          </p>
+          <div className="landing-hero-actions">
+            <Link to="/login" className="btn-primary">
+              Iniciar sesión
+            </Link>
+            <a href="#modulos" className="btn-secondary">
+              Ver módulos
+            </a>
+          </div>
+          <p className="landing-note">Acceso restringido a personal autorizado de la institución.</p>
+        </section>
 
-        <div className="quick-links-grid">
-          {HIGHLIGHTS.map((h) => (
-            <div key={h.title} className="quick-link-card" style={{ cursor: 'default' }}>
-              <span className="quick-link-icon">
-                <Icon name={h.icon} size={18} />
-              </span>
-              <span>
-                <div className="quick-link-title">{h.title}</div>
-                <p className="quick-link-desc">{h.description}</p>
-              </span>
-            </div>
+        <ul className="landing-capabilities">
+          {CAPABILITIES.map((capability) => (
+            <li key={capability}>
+              <Icon name="check-circle" size={15} />
+              {capability}
+            </li>
           ))}
-        </div>
+        </ul>
 
-        <div className="callout callout-info section-gap">
-          <Icon name="info" size={17} />
-          <span>
-            ¿Eres paciente? El portal de autogestión (citas, resultados y documentos en línea)
-            está planeado para una fase posterior del proyecto.
-          </span>
-        </div>
-      </div>
+        <section className="landing-section" id="modulos">
+          <div className="landing-section-head">
+            <h2>Módulos integrados</h2>
+            <p>Un mismo flujo de datos, desde la admisión hasta la dispensación de medicamentos.</p>
+          </div>
+          <div className="landing-grid">
+            {MODULES.map((module) => (
+              <article key={module.title} className="landing-card">
+                <span className="landing-card-icon">
+                  <Icon name={module.icon} size={18} />
+                </span>
+                <h3>{module.title}</h3>
+                <p>{module.description}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-access">
+          <div>
+            <h2>Acceso por rol</h2>
+            <p>
+              Cada perfil ve únicamente los módulos que le corresponden. Los roles sensibles
+              requieren un segundo factor de verificación al ingresar.
+            </p>
+            <ul className="landing-roles">
+              {ROLES.map((role) => (
+                <li key={role} className="badge">
+                  {role}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="callout callout-info landing-callout">
+            <Icon name="info" size={17} />
+            <span>
+              ¿Eres paciente? El portal de autogestión (citas, resultados y documentos en línea)
+              está planeado para una fase posterior del proyecto.
+            </span>
+          </div>
+        </section>
+      </main>
+
+      <footer className="landing-footer">
+        <span>H.I.S.DATA · Sistema de información hospitalario</span>
+        <Link to="/login">Acceder</Link>
+      </footer>
     </div>
   );
 }

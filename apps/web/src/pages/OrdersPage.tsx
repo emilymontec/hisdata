@@ -63,7 +63,7 @@ export function OrdersPage() {
       {patient && (
         <>
           {isMedico && (
-            <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 480 }}>
+            <form className="card section-gap card-md" onSubmit={handleCreate}>
               <h2>Nueva orden</h2>
               {error && <p className="error-text">{error}</p>}
               <div className="field">
@@ -94,33 +94,35 @@ export function OrdersPage() {
             </form>
           )}
 
-          <table className="simple-table section-gap">
-            <thead>
-              <tr>
-                <th>Tipo</th>
-                <th>Descripción</th>
-                <th>Estado</th>
-                <th>Fecha</th>
-                <th>Solicitud generada</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>{o.type}</td>
-                  <td>{o.description}</td>
-                  <td><span className="badge badge-primary">{o.status}</span></td>
-                  <td>{new Date(o.createdAt).toLocaleDateString('es-CO')}</td>
-                  <td>
-                    {o.labRequest && <span className="badge badge-success">Lab: {o.labRequest.id}</span>}
-                    {o.imagingRequest && <span className="badge badge-success">Imagen: {o.imagingRequest.id}</span>}
-                    {!o.labRequest && !o.imagingRequest && '—'}
-                  </td>
+          <div className="table-wrap section-gap">
+            <table className="simple-table">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Descripción</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                  <th>Solicitud generada</th>
                 </tr>
-              ))}
-              {orders.length === 0 && <tr><td colSpan={5}>Sin órdenes registradas.</td></tr>}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id}>
+                    <td>{o.type}</td>
+                    <td>{o.description}</td>
+                    <td><span className="badge badge-primary">{o.status}</span></td>
+                    <td>{new Date(o.createdAt).toLocaleDateString('es-CO')}</td>
+                    <td>
+                      {o.labRequest && <span className="badge badge-success">Lab: {o.labRequest.id}</span>}
+                      {o.imagingRequest && <span className="badge badge-success">Imagen: {o.imagingRequest.id}</span>}
+                      {!o.labRequest && !o.imagingRequest && '—'}
+                    </td>
+                  </tr>
+                ))}
+                {orders.length === 0 && <tr><td colSpan={5}>Sin órdenes registradas.</td></tr>}
+              </tbody>
+            </table>
+          </div>
           <div className="callout callout-info section-gap">
             <Icon name="info" size={17} />
             <span>Copia el ID de "Solicitud generada" para gestionarla en los módulos de Laboratorio o Imagenología.</span>

@@ -131,35 +131,37 @@ export function AgendaPage() {
       {error && <p className="error-text">{error}</p>}
 
       {appointments.length > 0 ? (
-        <table className="simple-table">
-          <thead>
-            <tr>
-              <th>Inicio</th>
-              <th>Fin</th>
-              <th>Motivo</th>
-              <th>Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {appointments.map((a) => (
-              <tr key={a.id}>
-                <td>{new Date(a.startsAt).toLocaleString('es-CO')}</td>
-                <td>{new Date(a.endsAt).toLocaleTimeString('es-CO')}</td>
-                <td>{a.reason ?? '—'}</td>
-                <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
-                <td>
-                  {a.status === 'SCHEDULED' && (
-                    <>
-                      <button className="btn-ghost" onClick={() => handleComplete(a.id)}>Completar</button>{' '}
-                      <button className="btn-ghost" onClick={() => handleCancel(a.id)}>Cancelar</button>
-                    </>
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Inicio</th>
+                <th>Fin</th>
+                <th>Motivo</th>
+                <th>Estado</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {appointments.map((a) => (
+                <tr key={a.id}>
+                  <td>{new Date(a.startsAt).toLocaleString('es-CO')}</td>
+                  <td>{new Date(a.endsAt).toLocaleTimeString('es-CO')}</td>
+                  <td>{a.reason ?? '—'}</td>
+                  <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
+                  <td>
+                    {a.status === 'SCHEDULED' && (
+                      <>
+                        <button className="btn-ghost" onClick={() => handleComplete(a.id)}>Completar</button>{' '}
+                        <button className="btn-ghost" onClick={() => handleCancel(a.id)}>Cancelar</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <EmptyState
           icon="calendar"

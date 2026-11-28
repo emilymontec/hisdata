@@ -63,7 +63,7 @@ export function ConsultationsPage() {
       {patient && (
         <>
           {isMedico && (
-            <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 520 }}>
+            <form className="card section-gap card-lg" onSubmit={handleCreate}>
               <h2>Nueva consulta</h2>
               {error && <p className="error-text">{error}</p>}
               <div className="field">

@@ -67,7 +67,7 @@ export function PharmacyPage() {
         }
       />
 
-      <form className="card" onSubmit={handleCreateMedication} style={{ maxWidth: 480 }}>
+      <form className="card card-md" onSubmit={handleCreateMedication}>
         <h2>Nuevo medicamento</h2>
         {error && <p className="error-text">{error}</p>}
         <div className="field">
@@ -82,28 +82,30 @@ export function PharmacyPage() {
       </form>
 
       {catalog.length > 0 ? (
-        <table className="simple-table section-gap">
-          <thead>
-            <tr>
-              <th>Medicamento</th>
-              <th>Presentación</th>
-              <th>Stock total</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {catalog.map((m) => (
-              <tr key={m.id}>
-                <td>{m.name}</td>
-                <td>{m.presentation}</td>
-                <td>{m.stock.reduce((sum, s) => sum + s.quantity, 0)}</td>
-                <td>
-                  <button className="btn-secondary" onClick={() => setStockFor(m.id)}>Ingresar lote</button>
-                </td>
+        <div className="table-wrap section-gap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Medicamento</th>
+                <th>Presentación</th>
+                <th>Stock total</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {catalog.map((m) => (
+                <tr key={m.id}>
+                  <td>{m.name}</td>
+                  <td>{m.presentation}</td>
+                  <td>{m.stock.reduce((sum, s) => sum + s.quantity, 0)}</td>
+                  <td>
+                    <button className="btn-secondary" onClick={() => setStockFor(m.id)}>Ingresar lote</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="section-gap">
           <EmptyState icon="capsule" title="Catálogo vacío" description="Todavía no se ha registrado ningún medicamento." />
@@ -111,7 +113,7 @@ export function PharmacyPage() {
       )}
 
       {stockFor && (
-        <form className="card section-gap" onSubmit={handleAddStock} style={{ maxWidth: 420 }}>
+        <form className="card section-gap card-sm" onSubmit={handleAddStock}>
           <h2>Ingresar lote de stock</h2>
           <div className="field">
             <label htmlFor="batch">Número de lote</label>

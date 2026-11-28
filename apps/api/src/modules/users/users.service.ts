@@ -4,6 +4,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
@@ -92,6 +93,24 @@ export class UsersService {
       action: 'USER_UPDATE',
       entityType: 'User',
       entityId: id,
+    });
+
+    return this.sanitize(user);
+  }
+
+  /** Actualiza los datos personales del propio usuario (el correo lo asigna la institución). */
+  async updateOwnProfile(userId: string, dto: UpdateOwnProfileDto, actorUserId: string) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { firstName: dto.firstName, lastName: dto.lastName },
+      include: { role: true },
+    });
+
+    await this.auditService.record({
+      actorUserId,
+      action: 'PROFILE_UPDATE',
+      entityType: 'User',
+      entityId: userId,
     });
 
     return this.sanitize(user);

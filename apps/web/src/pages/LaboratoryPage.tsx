@@ -95,7 +95,7 @@ export function LaboratoryPage() {
           )}
 
           {isMedico && ['SAMPLE_COLLECTED', 'RESULT_REGISTERED'].includes(request.status) && (
-            <form onSubmit={handleResult} className="section-gap" style={{ maxWidth: 420 }}>
+            <form onSubmit={handleResult} className="section-gap card-sm">
               <h2>Registrar resultado</h2>
               <div className="field">
                 <label htmlFor="parameter">Parámetro</label>
@@ -122,21 +122,23 @@ export function LaboratoryPage() {
           <div className="section-gap">
             <h2>Resultados</h2>
             {request.results.length === 0 && <p>Sin resultados registrados.</p>}
-            <table className="simple-table">
-              <thead>
-                <tr><th>Parámetro</th><th>Valor</th><th>Unidad</th><th>Validado</th></tr>
-              </thead>
-              <tbody>
-                {request.results.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.parameter}</td>
-                    <td>{r.value}</td>
-                    <td>{r.unit ?? '—'}</td>
-                    <td>{r.validatedAt ? 'Sí' : 'No'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="simple-table">
+                <thead>
+                  <tr><th>Parámetro</th><th>Valor</th><th>Unidad</th><th>Validado</th></tr>
+                </thead>
+                <tbody>
+                  {request.results.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.parameter}</td>
+                      <td>{r.value}</td>
+                      <td>{r.unit ?? '—'}</td>
+                      <td>{r.validatedAt ? 'Sí' : 'No'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

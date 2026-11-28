@@ -105,7 +105,7 @@ export function AdmissionsPage() {
       <PatientPicker onSelect={setPatient} selected={patient} />
 
       {patient && (
-        <form className="card section-gap" onSubmit={handleAdmit} style={{ maxWidth: 480 }}>
+        <form className="card section-gap card-md" onSubmit={handleAdmit}>
           <h2>Registrar ingreso</h2>
           <div className="field">
             <label htmlFor="bed">Cama (opcional)</label>
@@ -133,7 +133,7 @@ export function AdmissionsPage() {
       </form>
 
       {currentAdmission && (
-        <div className="card section-gap" style={{ maxWidth: 520 }}>
+        <div className="card section-gap card-lg">
           <div className="card-title-row">
             <h2>Admisión {currentAdmission.id.slice(0, 8)}…</h2>
             <span className="badge badge-primary">{currentAdmission.status}</span>

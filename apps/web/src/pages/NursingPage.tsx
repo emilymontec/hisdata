@@ -148,26 +148,28 @@ export function NursingPage() {
           </form>
 
           {carePlan.length > 0 ? (
-            <table className="simple-table">
-              <thead><tr><th>Tarea</th><th>Estado</th><th></th></tr></thead>
-              <tbody>
-                {carePlan.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.description}</td>
-                    <td>
-                      <span className={`badge ${item.status === 'COMPLETADA' ? 'badge-success' : 'badge-warning'}`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td>
-                      {item.status === 'PENDIENTE' && (
-                        <button className="btn-ghost" onClick={() => handleCompleteTask(item.id)}>Marcar completada</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="simple-table">
+                <thead><tr><th>Tarea</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                  {carePlan.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.description}</td>
+                      <td>
+                        <span className={`badge ${item.status === 'COMPLETADA' ? 'badge-success' : 'badge-warning'}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td>
+                        {item.status === 'PENDIENTE' && (
+                          <button className="btn-ghost" onClick={() => handleCompleteTask(item.id)}>Marcar completada</button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <EmptyState icon="clipboard" title="Sin tareas" description="No hay tareas registradas para esta admisión." />
           )}
@@ -190,18 +192,20 @@ export function NursingPage() {
           </form>
 
           {administrations.length > 0 ? (
-            <table className="simple-table">
-              <thead><tr><th>Medicamento</th><th>Hora</th><th>Notas</th></tr></thead>
-              <tbody>
-                {administrations.map((a) => (
-                  <tr key={a.id}>
-                    <td>{a.prescriptionItem?.medication?.name ?? a.prescriptionItem?.freeTextDrug ?? a.prescriptionItemId}</td>
-                    <td>{new Date(a.administeredAt).toLocaleString('es-CO')}</td>
-                    <td>{a.notes ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="simple-table">
+                <thead><tr><th>Medicamento</th><th>Hora</th><th>Notas</th></tr></thead>
+                <tbody>
+                  {administrations.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.prescriptionItem?.medication?.name ?? a.prescriptionItem?.freeTextDrug ?? a.prescriptionItemId}</td>
+                      <td>{new Date(a.administeredAt).toLocaleString('es-CO')}</td>
+                      <td>{a.notes ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <EmptyState icon="pill" title="Sin administraciones" description="No se han registrado dosis administradas para esta admisión." />
           )}
@@ -210,7 +214,7 @@ export function NursingPage() {
             <h2>Notas de enfermería</h2>
           </div>
 
-          <form className="card" onSubmit={handleCreateNote} style={{ maxWidth: 480 }}>
+          <form className="card card-md" onSubmit={handleCreateNote}>
             <h2 style={{ fontSize: '0.95rem' }}>Nueva nota</h2>
             <div className="field">
               <label htmlFor="observation">Observación</label>

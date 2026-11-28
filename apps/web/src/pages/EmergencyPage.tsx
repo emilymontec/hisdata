@@ -140,54 +140,56 @@ export function EmergencyPage() {
       </div>
 
       {visits.length > 0 ? (
-        <table className="simple-table">
-          <thead>
-            <tr>
-              <th>Paciente</th>
-              <th>Triage</th>
-              <th>Estado</th>
-              <th>Espera</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {visits.map((v) => (
-              <tr key={v.id}>
-                <td>{v.patient.firstName} {v.patient.lastName}</td>
-                <td>
-                  <span className={`badge ${triageBadgeClass(v.triageLevel)}`}>
-                    {v.triageLevel ?? 'Sin clasificar'}
-                  </span>
-                </td>
-                <td>{statusLabel(v.status)}</td>
-                <td>{minutesWaiting(v.arrivalAt)} min</td>
-                <td>
-                  {canTriage && v.status === 'ESPERANDO_TRIAGE' && (
-                    <button className="btn-secondary" onClick={() => setTriageFor(v.id)}>
-                      <Icon name="clipboard" size={13} />
-                      Hacer triage
-                    </button>
-                  )}
-                  {canAttend && v.status === 'ESPERANDO_ATENCION' && (
-                    <button className="btn-secondary" onClick={() => handleStartAttention(v.id)}>Iniciar atención</button>
-                  )}
-                  {canAttend && v.status === 'EN_ATENCION' && (
-                    <>
-                      <button className="btn-ghost" onClick={() => handleHospitalize(v.id)}>Hospitalizar</button>{' '}
-                      <button className="btn-ghost" onClick={() => handleDischarge(v.id)}>Dar de alta</button>
-                    </>
-                  )}
-                </td>
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Triage</th>
+                <th>Estado</th>
+                <th>Espera</th>
+                <th></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visits.map((v) => (
+                <tr key={v.id}>
+                  <td>{v.patient.firstName} {v.patient.lastName}</td>
+                  <td>
+                    <span className={`badge ${triageBadgeClass(v.triageLevel)}`}>
+                      {v.triageLevel ?? 'Sin clasificar'}
+                    </span>
+                  </td>
+                  <td>{statusLabel(v.status)}</td>
+                  <td>{minutesWaiting(v.arrivalAt)} min</td>
+                  <td>
+                    {canTriage && v.status === 'ESPERANDO_TRIAGE' && (
+                      <button className="btn-secondary" onClick={() => setTriageFor(v.id)}>
+                        <Icon name="clipboard" size={13} />
+                        Hacer triage
+                      </button>
+                    )}
+                    {canAttend && v.status === 'ESPERANDO_ATENCION' && (
+                      <button className="btn-secondary" onClick={() => handleStartAttention(v.id)}>Iniciar atención</button>
+                    )}
+                    {canAttend && v.status === 'EN_ATENCION' && (
+                      <>
+                        <button className="btn-ghost" onClick={() => handleHospitalize(v.id)}>Hospitalizar</button>{' '}
+                        <button className="btn-ghost" onClick={() => handleDischarge(v.id)}>Dar de alta</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <EmptyState icon="heart-pulse" title="Sin pacientes activos" description="No hay pacientes en urgencias en este momento." />
       )}
 
       {triageFor && (
-        <form className="card section-gap" onSubmit={handleSetTriage} style={{ maxWidth: 480 }}>
+        <form className="card section-gap card-md" onSubmit={handleSetTriage}>
           <h2>Clasificación de triage</h2>
           <div className="field">
             <label htmlFor="level">Nivel (asignación manual)</label>

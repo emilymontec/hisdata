@@ -6,6 +6,7 @@ import { Icon, IconName } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatCard } from '../components/ui/StatCard';
 import { EmptyState } from '../components/ui/EmptyState';
+import { TableSkeleton } from '../components/ui/Skeleton';
 
 interface QuickLink {
   to: string;
@@ -155,23 +156,25 @@ function TodayAppointmentsForDoctor({ practitionerId }: { practitionerId: string
         <Link to="/agenda" className="section-sub">Ver agenda completa →</Link>
       </div>
 
-      {appointments === null && <p className="text-muted">Cargando…</p>}
+      {appointments === null && <TableSkeleton rows={3} columns={3} />}
 
       {appointments && appointments.length > 0 && (
-        <table className="simple-table">
-          <thead>
-            <tr><th>Hora</th><th>Motivo</th><th>Estado</th></tr>
-          </thead>
-          <tbody>
-            {appointments.map((a) => (
-              <tr key={a.id}>
-                <td>{new Date(a.startsAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</td>
-                <td>{a.reason ?? '—'}</td>
-                <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead>
+              <tr><th>Hora</th><th>Motivo</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              {appointments.map((a) => (
+                <tr key={a.id}>
+                  <td className="tabular-nums">{new Date(a.startsAt).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</td>
+                  <td>{a.reason ?? '—'}</td>
+                  <td><span className={statusBadgeClass(a.status)}>{a.status}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {appointments && appointments.length === 0 && (
@@ -191,7 +194,7 @@ export function HomePage() {
         eyebrow="Panel principal"
         eyebrowIcon="home"
         title={`${greeting()}, ${user?.firstName ?? ''}`}
-        description="Este es el punto de partida de HISDATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
+        description="Este es el punto de partida de H.I.S.DATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
       />
 
       {isMedico && user ? (

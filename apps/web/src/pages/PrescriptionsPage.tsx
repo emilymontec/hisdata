@@ -71,7 +71,7 @@ export function PrescriptionsPage() {
       {patient && (
         <>
           {isMedico && (
-            <form className="card section-gap" onSubmit={handleCreate} style={{ maxWidth: 480 }}>
+            <form className="card section-gap card-md" onSubmit={handleCreate}>
               <h2>Nueva prescripción</h2>
               {error && <p className="error-text">{error}</p>}
               <div className="field">

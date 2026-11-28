@@ -69,21 +69,23 @@ export function AuditPage() {
       {error && <p className="error-text">{error}</p>}
 
       {logs.length > 0 ? (
-        <table className="simple-table section-gap">
-          <thead>
-            <tr><th>Acción</th><th>Entidad</th><th>Actor</th><th>Fecha</th></tr>
-          </thead>
-          <tbody>
-            {logs.map((l) => (
-              <tr key={l.id}>
-                <td>{l.action}</td>
-                <td>{l.entityType ? `${l.entityType} · ${l.entityId}` : '—'}</td>
-                <td>{l.actorUserId ?? '—'}</td>
-                <td>{new Date(l.createdAt).toLocaleString('es-CO')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-wrap section-gap">
+          <table className="simple-table">
+            <thead>
+              <tr><th>Acción</th><th>Entidad</th><th>Actor</th><th>Fecha</th></tr>
+            </thead>
+            <tbody>
+              {logs.map((l) => (
+                <tr key={l.id}>
+                  <td>{l.action}</td>
+                  <td>{l.entityType ? `${l.entityType} · ${l.entityId}` : '—'}</td>
+                  <td>{l.actorUserId ?? '—'}</td>
+                  <td>{new Date(l.createdAt).toLocaleString('es-CO')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="section-gap">
           <EmptyState icon="shield" title="Sin registros" description="No hay registros de auditoría para los filtros aplicados." />

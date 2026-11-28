@@ -4,6 +4,7 @@ import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ChangeOwnPasswordDto } from './dto/change-own-password.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
 
@@ -19,6 +20,15 @@ export class UsersController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     await this.usersService.changeOwnPassword(actor.id, dto.currentPassword, dto.newPassword);
+  }
+
+  // Debe declararse antes de '@Patch(:id)' para que 'me' no se interprete como un id.
+  @Patch('me')
+  updateOwnProfile(
+    @Body() dto: UpdateOwnProfileDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.usersService.updateOwnProfile(actor.id, dto, actor.id);
   }
 
   @Roles('ADMIN')

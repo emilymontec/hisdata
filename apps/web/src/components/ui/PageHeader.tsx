@@ -1,10 +1,13 @@
 import { ReactNode } from 'react';
 import { Icon, IconName } from './Icon';
+import { Breadcrumbs, Crumb } from './Breadcrumbs';
 
 interface PageHeaderProps {
   title: string;
   eyebrow?: string;
   eyebrowIcon?: IconName;
+  /** Ruta de navegación opcional mostrada sobre el título. */
+  breadcrumbs?: Crumb[];
   description?: ReactNode;
   actions?: ReactNode;
   /** Mensaje de aviso tipo "callout" (por ejemplo, funcionalidad provisional). */
@@ -28,6 +31,7 @@ export function PageHeader({
   title,
   eyebrow,
   eyebrowIcon,
+  breadcrumbs,
   description,
   actions,
   notice,
@@ -35,11 +39,16 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div>
+      {breadcrumbs && breadcrumbs.length > 0 && (
+        <div style={{ marginBottom: 'var(--space-2)' }}>
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
+      )}
       <div className="page-header">
         <div className="page-header-titles">
           {eyebrow && (
             <div className="page-header-eyebrow">
-              {eyebrowIcon && <Icon name={eyebrowIcon} size={14} />}
+              {eyebrowIcon && <Icon name={eyebrowIcon} size={13} />}
               <span>{eyebrow}</span>
             </div>
           )}

@@ -53,19 +53,13 @@ export function LoginPage() {
     return (
       <div className="auth-screen">
         <form className="auth-card" onSubmit={handleVerify}>
-          <div className="auth-brand-mark">H</div>
+          <div className="auth-product">H.I.S.DATA</div>
           <div className="brand">Verifica tu identidad</div>
           <p className="subtitle">
             {debugCode
               ? 'Código temporal de verificación para este entorno de desarrollo:'
               : 'Tu rol requiere un segundo factor. Enviamos un código de 6 dígitos a tu correo.'}
           </p>
-
-          {debugCode && (
-            <p className="auth-footnote">
-              Código local: <strong>{debugCode}</strong>
-            </p>
-          )}
 
           {error && (
             <p className="error-text">
@@ -103,6 +97,12 @@ export function LoginPage() {
               Volver
             </button>
           </p>
+
+          {debugCode && (
+            <p className="auth-footnote">
+              Código local: <strong>{debugCode}</strong>
+            </p>
+          )}
         </form>
       </div>
     );
@@ -111,8 +111,8 @@ export function LoginPage() {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <div className="auth-brand-mark">H</div>
-        <div className="brand">HISDATA</div>
+        <div className="auth-product">H.I.S.DATA</div>
+        <div className="brand">Iniciar sesión</div>
         <p className="subtitle">Sistema de información hospitalario</p>
 
         {error && (

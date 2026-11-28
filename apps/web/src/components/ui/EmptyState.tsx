@@ -16,7 +16,7 @@ export function EmptyState({ icon = 'inbox', title, description, action }: Empty
       </div>
       <div className="empty-state-title">{title}</div>
       {description && <p className="empty-state-desc">{description}</p>}
-      {action}
+      {action && <div className="empty-state-action">{action}</div>}
     </div>
   );
 }

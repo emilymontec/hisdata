@@ -10,6 +10,7 @@ import { listCertificatesByPatient } from '../services/certificates';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Icon, IconName } from '../components/ui/Icon';
 import { EmptyState } from '../components/ui/EmptyState';
+import { TextSkeleton } from '../components/ui/Skeleton';
 
 interface TimelineEvent {
   id: string;
@@ -127,6 +128,7 @@ export function PatientProfilePage() {
       <PageHeader
         eyebrow="General"
         eyebrowIcon="users"
+        breadcrumbs={[{ label: 'Pacientes', to: '/pacientes' }, { label: 'Ficha del paciente' }]}
         title={patient ? `${patient.firstName} ${patient.lastName}` : 'Ficha del paciente'}
         description={
           patient
@@ -138,7 +140,11 @@ export function PatientProfilePage() {
       />
 
       {error && <p className="error-text">{error}</p>}
-      {loading && <p className="text-muted">Cargando información…</p>}
+      {loading && (
+        <div className="card">
+          <TextSkeleton lines={5} />
+        </div>
+      )}
 
       {patient && (
         <>
@@ -175,30 +181,20 @@ export function PatientProfilePage() {
           </div>
 
           {events.length > 0 ? (
-            <div className="card">
-              {events.map((e, idx) => (
-                <div
-                  key={e.id}
-                  className="flex-row"
-                  style={{
-                    alignItems: 'flex-start',
-                    gap: '0.75rem',
-                    paddingBottom: '0.9rem',
-                    marginBottom: '0.9rem',
-                    borderBottom: idx < events.length - 1 ? '1px solid var(--color-border-subtle)' : 'none',
-                  }}
-                >
-                  <span className="quick-link-icon" style={{ width: 30, height: 30 }}>
+            <div className="card timeline">
+              {events.map((e) => (
+                <div key={e.id} className="timeline-item">
+                  <span className="timeline-marker">
                     <Icon name={e.icon} size={15} />
                   </span>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>
+                  <div className="timeline-body">
+                    <div className="timeline-title">
                       {e.label}{' '}
-                      <span className="text-muted" style={{ fontWeight: 400 }}>
+                      <span className="timeline-date">
                         — {e.date ? new Date(e.date).toLocaleString('es-CO') : 'fecha desconocida'}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.85rem' }}>{e.description}</p>
+                    <p className="timeline-desc">{e.description}</p>
                   </div>
                 </div>
               ))}

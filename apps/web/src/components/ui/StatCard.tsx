@@ -9,7 +9,7 @@ interface StatCardProps {
 
 const TONE_STYLES: Record<NonNullable<StatCardProps['tone']>, { bg: string; fg: string }> = {
   primary: { bg: 'var(--color-primary-soft)', fg: 'var(--color-primary-hover)' },
-  accent: { bg: '#e3f8fc', fg: '#067089' },
+  accent: { bg: 'var(--color-accent-soft)', fg: 'var(--color-accent-ink)' },
   success: { bg: 'var(--color-success-soft)', fg: 'var(--color-success)' },
   warning: { bg: 'var(--color-warning-soft)', fg: 'var(--color-warning)' },
 };
