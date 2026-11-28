@@ -1,78 +1,177 @@
-# HISDATA
+<div align="center">
 
-Sistema de información hospitalario integral — monolito modular construido con NestJS + TypeScript + PostgreSQL (backend) y React + TypeScript (frontend).
+# H.I.S.DATA
 
-Ver las decisiones de arquitectura en `docs/arquitectura/decisiones/` y lo que está deliberadamente fuera de alcance en `docs/gestion/decisiones-pendientes.md`.
+<p align="center">
+  <strong>Hospital Information System <br> clinical record, scheduling, and clinical operations on a single platform</strong>
+</p>
 
-## Requisitos
+<sub> Created by: </sub>
+<p align="center">
+  <a href="https://github.com/emilymontec">Emily Monterrosa</a>
+</p>
 
-- Node.js 20+
-- Docker (para PostgreSQL local)
+<img src="https://img.shields.io/badge/backend-nestjs-3485F4?style=flat-square">
+<img src="https://img.shields.io/badge/frontend-react%2Ftypescript-3485F4?style=flat-square">
+<img src="https://img.shields.io/badge/database-postgresql-3485F4?style=flat-square">
 
-## Puesta en marcha local
+</div>
+
+---
+
+HISDATA is a modular hospital information system (HIS): a **modular NestJS monolith** with a **React + TypeScript** frontend and **PostgreSQL/Prisma**. It covers the institution's full operational flow — from patient admission to medication dispensing — with a **single clinical record** and **traceability of every sensitive action**.
+
+It is built from domain modules with explicit boundaries (each module exposes its `Service` and never touches another module's tables), designed for a small team that can grow toward microservices without changing language or framework.
+
+| | |
+|---|---|
+| **Single clinical record** | notes, diagnoses, and patient progress, with **mandatory auditing of every clinical-record read**. |
+| **Scheduling and calendar** | create, reschedule (with history), cancel, and complete; per-practitioner overlap validation. |
+| **Clinical care** | medical consultations, emergency care with **manual** triage (never automatic), and nursing with kardex and a medication administration record (MAR). |
+| **Hospitalization** | admissions, transfers, discharges, and ward/bed management with availability control. |
+| **Diagnostic support** | medical orders that generate laboratory and imaging requests; status flow and result validation/publication. |
+| **Pharmacy and inventory** | catalog, batch stock with **FIFO dispensing by expiry date**, and supplies/equipment with IN/OUT/ADJUSTMENT movements. |
+| **Audit and roles** | cross-cutting logging of sensitive operations and query access restricted to `AUDITOR`/`ADMIN`. |
+
+Authentication uses short-lived access JWTs with rotating refresh tokens (stored only as hashes), and sensitive roles (`ADMIN`, `AUDITOR`) require a **second factor** by email.
+
+All of it runs on a single clinical record, with traceability of every action.
+
+---
+
+## Functions such as...
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<h3>Clinical staff</h3>
+
+Doctors and nurses work on the **patient's clinical record**: medical consultations, notes and diagnoses, medical orders, emergency care, and medication administration — all in a single chart. Every clinical-record read is audited.
+
+</td>
+<td width="50%" valign="top">
+
+<h3>Administration</h3>
+
+Admissions, transfers and discharges, ward and bed management, pharmacy catalog with **FIFO dispensing**, supplies and equipment inventory, and **user and role management** — with auditing of every administrative action.
+
+</td>
+</tr>
+</table>
+
+---
+
+## Technologies Used
+
+<img src="https://img.shields.io/badge/Node.js-%2B20-3485F4?style=flat-square"> <img src="https://img.shields.io/badge/NestJS-10-3485F4?style=flat-square">
+<img src="https://img.shields.io/badge/TypeScript-5-3485F4?style=flat-square"> <img src="https://img.shields.io/badge/React-18-3485F4?style=flat-square">
+<img src="https://img.shields.io/badge/Vite-%2B5-3485F4?style=flat-square"> <img src="https://img.shields.io/badge/PostgreSQL-16-3485F4?style=flat-square">
+<img src="https://img.shields.io/badge/Prisma-5-3485F4?style=flat-square"> <img src="https://img.shields.io/badge/Docker-Compose-3485F4?style=flat-square">
+
+---
+
+## System Architecture
+
+```text
+HISDATA → Users → React frontend (Vite) → NestJS API (/api/v1) → PostgreSQL (Prisma)
+```
+
+---
+
+## Installation
 
 ```bash
-# 1. Variables de entorno
-cp .env.example .env
-# Editar .env si es necesario (JWT_ACCESS_SECRET, etc.)
-# Las credenciales de Mailjet (MAILJET_API_KEY/MAILJET_API_SECRET) son OPCIONALES en desarrollo:
-# sin ellas, el backend no envía correos reales pero tampoco falla (ver ADR-005).
+git clone https://github.com/emilymontec/hisdata.git; cd hisdata
+```
 
-# 2. Instalar dependencias (workspaces: apps/api y apps/web)
+Clone the repository on your computer and navigate to the project directory. Requirements: **Node.js 20+** and **Docker** (for local PostgreSQL).
+
+### Set environment variables
+
+Create a `.env` file in the project root and add the following variables:
+
+```bash
+# .env
+NODE_ENV=development
+PORT=3000
+CORS_ORIGIN=http://localhost:5173
+DATABASE_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?schema=public
+JWT_ACCESS_SECRET=generate-a-long-random-value
+APP_PUBLIC_URL=http://localhost:5173
+MAILJET_API_KEY=
+MAILJET_API_SECRET=
+MAILJET_FROM_EMAIL=notificaciones@tu-dominio-verificado.com
+MAILJET_FROM_NAME=HISDATA
+```
+
+Set `JWT_ACCESS_SECRET` to a long random value (`openssl rand -hex 64`). The Mailjet credentials are **optional** in development: without them the backend does not fail — it only logs a warning and skips the actual email delivery.
+
+### Install dependencies
+
+```bash
 npm install
+```
 
-# 3. Levantar PostgreSQL
-npm run db:up
+This installs both workspaces (`apps/api` and `apps/web`) from the root `package.json`.
 
-# 4. Generar cliente Prisma y aplicar migraciones (ya existen en prisma/migrations/,
-#    este comando solo las ejecuta; no vuelvas a pasar --name salvo que edites schema.prisma
-#    y Prisma te pida generar una migración nueva)
+### Configure the database
+
+```bash
+npm run db:up                 # starts PostgreSQL in Docker
 cd apps/api
-npx prisma generate
-npx prisma migrate dev
+npx prisma generate           # generates the Prisma client
+npx prisma migrate dev        # applies the versioned migrations
 cd ../..
-
-# 5. Cargar datos base (roles, usuario administrador de arranque, catálogos CIE-10/CUPS iniciales)
-npm run db:seed
-
-# 6. Levantar backend y frontend (en dos terminales)
-npm run dev:api
-npm run dev:web
+npm run db:seed               # base roles + seeded administrator user
 ```
 
-- API: http://localhost:3000/api/v1
-- Documentación OpenAPI (solo en desarrollo): http://localhost:3000/api/docs
-- Frontend: http://localhost:5173
+### Execute
 
-**Usuario de arranque (solo desarrollo):** `admin@hisdata.local` / `CambiarEsta123!` — el sistema obliga a cambiar la contraseña en el primer ingreso.
-
-## Estructura del repositorio
-
-```
-HISDATA/
-├── apps/
-│   ├── api/     # Backend NestJS (monolito modular, ver ADR-002)
-│   └── web/     # Frontend React + TypeScript
-├── infrastructure/
-│   └── containers/   # docker-compose de desarrollo
-├── docs/        # Documentación del proyecto (ver docs/proyecto, docs/arquitectura, docs/gestion)
+```bash
+npm run dev:api   # API:      http://localhost:3000/api/v1
+npm run dev:web   # Frontend: http://localhost:5173
 ```
 
-## Frontend
+> The app will be available at: http://localhost:5173
 
-El frontend (`apps/web`) ya usa el **sistema visual oficial** (estilo Jira/Atlassian, paleta `#3485F4`/`#08B3D6`/blanco — ver `docs/diseno/sistema-visual.md`) y cubre los 16 módulos no excluidos. Funcionalmente sigue siendo incremental: varias pantallas tienen limitaciones explícitas documentadas en cada página y en `docs/proyecto/roadmap.md` (ej. sin selector de profesional en Citas, sin pantalla de dispensación en Farmacia).
+Interactive API documentation (outside production): http://localhost:3000/api/docs
+Seeded user (development only): `admin@hisdata.local` / `CambiarEsta123!` — the system requires a password change on first sign-in.
 
-## Módulos implementados en esta versión
+---
 
-Auth/usuarios, pacientes, citas, historia clínica (estructura básica), consultas médicas, enfermería, admisiones/traslados/egresos, órdenes médicas, laboratorio, imagenología, prescripciones, farmacia, inventario, certificados/remisiones, notificaciones (canal interno), auditoría.
+## File Structure
 
-**Deliberadamente fuera de esta versión:** facturación, integraciones externas, portal del paciente, reportes avanzados. Ver `docs/gestion/decisiones-pendientes.md` para el detalle de por qué y qué se necesita para habilitarlos.
+```bash
+   HISDATA
+      │
+      ├── apps/
+      │   ├── api/                       # NestJS backend (modular monolith)
+      │   │   ├── prisma/                # schema, migrations, seed
+      │   │   └── src/
+      │   │       ├── common/            # guards, filters, decorators, mail, prisma
+      │   │       └── modules/           # one folder per domain (auth, patients, ...)
+      │   └── web/                       # React + TypeScript frontend (Vite)
+      │       └── src/
+      │           ├── components/        # layout and UI kit
+      │           ├── context/           # authentication context
+      │           ├── pages/             # one screen per module
+      │           └── services/          # API clients
+      │
+      ├── infrastructure/
+      │   └── containers/                # docker-compose for local PostgreSQL
+      │
+      └── docs/                          # architecture, modules, deployment, operations
+```
 
-## Seguridad aplicada
+---
 
-- Contraseñas con bcrypt (nunca texto plano); refresh/reset tokens almacenados solo como hash.
-- JWT de acceso de corta duración + refresh tokens rotativos.
-- Autorización por rol validada siempre en el servidor (`RolesGuard`), nunca solo en el frontend.
-- Auditoría obligatoria de operaciones sensibles, incluida toda lectura de historia clínica.
-- Filtro global de excepciones: nunca se exponen stack traces ni detalles internos al cliente.
-- Migraciones de base de datos versionadas con Prisma.
+## License
+
+This project is academic in nature, and **no license would be defined**.
+
+---
+
+<p align="center">
+  <strong>One clinical record, with traceability of every action.</strong>
+</p>
