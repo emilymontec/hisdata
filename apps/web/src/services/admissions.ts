@@ -20,6 +20,29 @@ export interface Admission {
   bedId?: string;
 }
 
+export interface AdmissionSummary {
+  id: string;
+  status: string;
+  admittedAt: string;
+  dischargedAt?: string | null;
+  patient: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    documentType: string;
+    documentNumber: string;
+  };
+  bed?: { id: string; code: string; ward: { id: string; name: string } } | null;
+}
+
+export async function listAdmissions(params?: {
+  patientId?: string;
+  status?: string;
+}): Promise<AdmissionSummary[]> {
+  const { data } = await api.get('/admissions', { params });
+  return data;
+}
+
 export async function bedAvailability(): Promise<Ward[]> {
   const { data } = await api.get('/admissions/camas/disponibilidad');
   return data;

@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ROLE_LABELS, canAccess } from '../config/access';
+import { ForbiddenPage } from '../pages/ForbiddenPage';
 import { Icon, IconName } from './ui/Icon';
 
 interface NavItem {
@@ -98,15 +100,7 @@ function initials(firstName?: string, lastName?: string) {
 }
 
 function roleLabel(role?: string) {
-  const labels: Record<string, string> = {
-    ADMIN: 'Administrador/a',
-    MEDICO: 'Personal médico',
-    ENFERMERIA: 'Enfermería',
-    ADMINISTRATIVO: 'Personal administrativo',
-    AUDITOR: 'Auditoría',
-    PACIENTE: 'Paciente',
-  };
-  return role ? labels[role] ?? role : '';
+  return role ? ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role : '';
 }
 
 /** Ancho a partir del cual la navegación pasa a modo off-canvas. */
@@ -159,16 +153,17 @@ export function AppShell() {
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
   }
 
-  const navGroups: NavGroup[] =
-    user?.role === 'ADMIN'
-      ? NAV_GROUPS.map((group) =>
-          group.label === 'Administración'
-            ? { ...group, items: [...group.items, ...ADMIN_NAV_ITEMS] }
-            : group,
-        )
-      : NAV_GROUPS;
+  const navGroups: NavGroup[] = NAV_GROUPS.map((group) => {
+    const items = (
+      group.label === 'Administración' && user?.role === 'ADMIN'
+        ? [...group.items, ...ADMIN_NAV_ITEMS]
+        : group.items
+    ).filter((item) => canAccess(user?.role, item.to));
+    return { ...group, items };
+  }).filter((group) => group.items.length > 0);
 
   const viewMeta = resolveViewMeta(location.pathname);
+  const allowedHere = canAccess(user?.role, location.pathname);
 
   return (
     <div className="app-shell">
@@ -289,7 +284,7 @@ export function AppShell() {
         )}
         <main className="app-main">
           <div className="page-container">
-            <Outlet />
+            {allowedHere ? <Outlet /> : <ForbiddenPage />}
           </div>
         </main>
       </div>

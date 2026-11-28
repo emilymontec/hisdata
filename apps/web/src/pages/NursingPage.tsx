@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CarePlanItem,
   MedicationAdministration,
@@ -18,6 +19,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 const LIVE_REFRESH_MS = 5000;
 
 export function NursingPage() {
+  const [searchParams] = useSearchParams();
   const [admissionId, setAdmissionId] = useState('');
   const [activeAdmissionId, setActiveAdmissionId] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -57,6 +59,21 @@ export function NursingPage() {
     }, LIVE_REFRESH_MS);
     return () => clearInterval(interval);
   }, [loaded, activeAdmissionId]);
+
+  // Enlace directo (ej. desde Admisiones): /enfermeria?admision=<id> precarga la admisión.
+  useEffect(() => {
+    const initial = searchParams.get('admision') ?? searchParams.get('admissionId');
+    if (!initial) return;
+    setAdmissionId(initial);
+    loadAll(initial)
+      .then(() => {
+        setActiveAdmissionId(initial);
+        setLoaded(true);
+      })
+      .catch(() => setError('No se encontró información para esa admisión.'));
+    // Solo en el primer montaje.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleLoad(event: FormEvent) {
     event.preventDefault();

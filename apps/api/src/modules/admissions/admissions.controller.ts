@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AdmissionStatus } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AdmissionsService } from './admissions.service';
@@ -18,6 +19,15 @@ export class AdmissionsController {
   @Post()
   create(@Body() dto: CreateAdmissionDto, @CurrentUser() actor: AuthenticatedUser) {
     return this.admissionsService.create(dto, actor.id);
+  }
+
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO', 'ENFERMERIA')
+  @Get()
+  list(
+    @Query('patientId') patientId?: string,
+    @Query('status') status?: AdmissionStatus,
+  ) {
+    return this.admissionsService.list({ patientId, status });
   }
 
   @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO', 'ENFERMERIA')

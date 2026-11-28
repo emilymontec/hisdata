@@ -1,13 +1,17 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PatientPicker } from '../components/PatientPicker';
 import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
 import {
   Admission,
+  AdmissionSummary,
   Ward,
   bedAvailability,
   createAdmission,
   dischargeAdmission,
+  listAdmissions,
   transferAdmission,
 } from '../services/admissions';
 import { Patient } from '../services/patients';
@@ -15,6 +19,7 @@ import { Patient } from '../services/patients';
 export function AdmissionsPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [wards, setWards] = useState<Ward[]>([]);
+  const [admissions, setAdmissions] = useState<AdmissionSummary[]>([]);
   const [selectedBedId, setSelectedBedId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -29,8 +34,14 @@ export function AdmissionsPage() {
     setWards(data);
   }
 
+  async function loadAdmissions() {
+    const data = await listAdmissions().catch(() => []);
+    setAdmissions(data);
+  }
+
   useEffect(() => {
     loadWards();
+    loadAdmissions();
   }, []);
 
   async function handleAdmit(event: FormEvent) {
@@ -43,7 +54,7 @@ export function AdmissionsPage() {
       setCurrentAdmission(admission);
       setSuccess('Admisión registrada correctamente. Ya puedes gestionar su traslado o egreso abajo.');
       setSelectedBedId('');
-      await loadWards();
+      await Promise.all([loadWards(), loadAdmissions()]);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar la admisión.');
     }
@@ -65,7 +76,7 @@ export function AdmissionsPage() {
       setSuccess('Traslado registrado correctamente.');
       setTransferBedId('');
       setTransferReason('');
-      await loadWards();
+      await Promise.all([loadWards(), loadAdmissions()]);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar el traslado.');
     }
@@ -79,11 +90,13 @@ export function AdmissionsPage() {
       await dischargeAdmission(currentAdmission.id);
       setSuccess('Egreso registrado correctamente.');
       setCurrentAdmission(null);
-      await loadWards();
+      await Promise.all([loadWards(), loadAdmissions()]);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar el egreso.');
     }
   }
+
+  const activeAdmissions = admissions.filter((a) => a.status === 'ADMITTED');
 
   return (
     <div>
@@ -130,6 +143,51 @@ export function AdmissionsPage() {
         </div>
         <button className="btn-secondary" type="submit">Cargar</button>
       </form>
+
+      <div className="section-gap">
+        <div className="section-title-row">
+          <h2>Admisiones activas</h2>
+          <span className="section-sub">Abre Enfermería directamente sobre la admisión del paciente</span>
+        </div>
+
+        {activeAdmissions.length === 0 ? (
+          <EmptyState
+            icon="bed"
+            title="Sin admisiones activas"
+            description="No hay pacientes admitidos en este momento."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table className="simple-table">
+              <thead>
+                <tr><th>Paciente</th><th>Cama</th><th>Ingreso</th><th></th></tr>
+              </thead>
+              <tbody>
+                {activeAdmissions.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <Link to={`/pacientes/${a.patient.id}`}>
+                        {a.patient.lastName}, {a.patient.firstName}
+                      </Link>
+                      <div className="text-muted">
+                        {a.patient.documentType} {a.patient.documentNumber}
+                      </div>
+                    </td>
+                    <td>{a.bed ? `${a.bed.ward.name} · ${a.bed.code}` : '—'}</td>
+                    <td>{a.admittedAt ? new Date(a.admittedAt).toLocaleString('es-CO') : '—'}</td>
+                    <td>
+                      <Link className="btn-ghost" to={`/enfermeria?admision=${a.id}`}>
+                        <Icon name="heart-pulse" size={14} />
+                        Enfermería
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {currentAdmission && (
         <div className="card section-gap card-lg">

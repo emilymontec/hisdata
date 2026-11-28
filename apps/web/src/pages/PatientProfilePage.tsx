@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Patient, getPatient } from '../services/patients';
+import { AdmissionSummary, listAdmissions } from '../services/admissions';
+import { NursingNote, listNotesByAdmission } from '../services/nursing';
 import { viewClinicalRecord } from '../services/clinicalRecord';
 import { listConsultationsByPatient } from '../services/consultations';
 import { listOrdersByPatient } from '../services/orders';
@@ -11,6 +13,9 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Icon, IconName } from '../components/ui/Icon';
 import { EmptyState } from '../components/ui/EmptyState';
 import { TextSkeleton } from '../components/ui/Skeleton';
+
+/** Intervalo de refresco automático (ms) de los datos que registra enfermería. */
+const LIVE_REFRESH_MS = 5000;
 
 interface TimelineEvent {
   id: string;
@@ -43,6 +48,37 @@ export function PatientProfilePage() {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [admission, setAdmission] = useState<AdmissionSummary | null>(null);
+  const [nursingNotes, setNursingNotes] = useState<NursingNote[]>([]);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  /** Carga la admisión activa y las notas/signos vitales que registra enfermería. */
+  async function loadLive() {
+    if (!patientId) return;
+    const admissions = await listAdmissions({ patientId, status: 'ADMITTED' }).catch(() => []);
+    const active = admissions[0] ?? null;
+    setAdmission(active);
+    if (active) {
+      const notes = await listNotesByAdmission(active.id).catch(() => []);
+      setNursingNotes(notes);
+    } else {
+      setNursingNotes([]);
+    }
+    setLastUpdated(new Date());
+  }
+
+  // Refresco automático: si enfermería registra signos vitales o notas, el equipo clínico
+  // que tenga esta ficha abierta los verá casi en vivo (sin recargar la página).
+  useEffect(() => {
+    if (!patientId) return;
+    loadLive();
+    const interval = setInterval(() => {
+      loadLive().catch(() => undefined);
+    }, LIVE_REFRESH_MS);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
 
   useEffect(() => {
     if (!patientId) return;
@@ -122,6 +158,7 @@ export function PatientProfilePage() {
   if (!patientId) return null;
 
   const age = patient ? calculateAge(patient.dateOfBirth) : null;
+  const latestVitals = nursingNotes.find((n) => n.vitalSigns && Object.keys(n.vitalSigns).length > 0);
 
   return (
     <div>
@@ -157,6 +194,79 @@ export function PatientProfilePage() {
               <p><span className="badge badge-warning">Marcado como posible duplicado</span></p>
             )}
           </div>
+
+          <div className="section-title-row section-gap">
+            <h2>Seguimiento de enfermería</h2>
+            {lastUpdated && (
+              <span className="live-badge" title={`Se actualiza solo cada ${LIVE_REFRESH_MS / 1000} segundos`}>
+                <span className="live-dot" aria-hidden="true" />
+                En vivo
+                <span className="live-time">· {lastUpdated.toLocaleTimeString('es-CO')}</span>
+              </span>
+            )}
+          </div>
+
+          {admission ? (
+            <>
+              <div className="card">
+                <div className="card-title-row">
+                  <h2>Admisión activa</h2>
+                  <Link className="btn-ghost" to={`/enfermeria?admision=${admission.id}`}>
+                    <Icon name="heart-pulse" size={14} /> Abrir en Enfermería
+                  </Link>
+                </div>
+                <p>
+                  Ubicación:{' '}
+                  {admission.bed ? `${admission.bed.ward.name} · cama ${admission.bed.code}` : 'sin cama asignada'}
+                </p>
+                <p>Ingreso: {admission.admittedAt ? new Date(admission.admittedAt).toLocaleString('es-CO') : '—'}</p>
+              </div>
+
+              {latestVitals && (
+                <div className="card section-gap">
+                  <div className="card-title-row">
+                    <h2>Signos vitales más recientes</h2>
+                    <span className="section-sub">
+                      Registrado {new Date(latestVitals.createdAt).toLocaleString('es-CO')}
+                    </span>
+                  </div>
+                  <div className="vitals-grid">
+                    {Object.entries(latestVitals.vitalSigns ?? {}).map(([key, value]) => (
+                      <div key={key} className="vital-item">
+                        <span className="vital-label">{key}</span>
+                        <span className="vital-value">{String(value)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="card section-gap">
+                <div className="card-title-row">
+                  <h2>Notas de enfermería</h2>
+                  <span className="section-sub">{nursingNotes.length} registro(s)</span>
+                </div>
+                {nursingNotes.length > 0 ? (
+                  nursingNotes.map((n) => (
+                    <div key={n.id} className="section-gap">
+                      <p>{n.observation}</p>
+                      <span className="badge">{new Date(n.createdAt).toLocaleString('es-CO')}</span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="section-sub">Aún no hay notas de enfermería para esta admisión.</p>
+                )}
+              </div>
+            </>
+          ) : (
+            !loading && (
+              <EmptyState
+                icon="heart-pulse"
+                title="Sin admisión activa"
+                description="El paciente no tiene una admisión vigente; no hay seguimiento de enfermería asociado."
+              />
+            )
+          )}
 
           <div className="section-title-row section-gap">
             <h2>Accesos rápidos</h2>

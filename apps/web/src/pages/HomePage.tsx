@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { canAccess } from '../config/access';
 import { Appointment, listAppointmentsByPractitioner } from '../services/appointments';
 import { Icon, IconName } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -13,8 +14,6 @@ interface QuickLink {
   title: string;
   description: string;
   icon: IconName;
-  /** Solo visible para el rol ADMIN (usuarios, estructura física). */
-  adminOnly?: boolean;
 }
 
 interface QuickGroup {
@@ -58,8 +57,8 @@ const QUICK_GROUPS: QuickGroup[] = [
       { to: '/certificados', title: 'Certificados', description: 'Emisión y consulta de certificados y remisiones.', icon: 'badge-check' },
       { to: '/notificaciones', title: 'Notificaciones', description: 'Avisos internos y recordatorios del sistema.', icon: 'bell' },
       { to: '/auditoria', title: 'Auditoría', description: 'Trazabilidad de accesos y acciones sensibles.', icon: 'shield' },
-      { to: '/usuarios', title: 'Usuarios y roles', description: 'Gestión de usuarios, roles y permisos.', icon: 'users', adminOnly: true },
-      { to: '/estructura-fisica', title: 'Estructura física', description: 'Pabellones, camas y ocupación del servicio.', icon: 'bed', adminOnly: true },
+      { to: '/usuarios', title: 'Usuarios y roles', description: 'Gestión de usuarios, roles y permisos.', icon: 'users' },
+      { to: '/estructura-fisica', title: 'Estructura física', description: 'Pabellones, camas y ocupación del servicio.', icon: 'bed' },
     ],
   },
 ];
@@ -177,7 +176,7 @@ export function HomePage() {
     ...group,
     links: group.links.filter(
       (link) =>
-        (!link.adminOnly || user?.role === 'ADMIN') &&
+        canAccess(user?.role, link.to) &&
         (normalizedQuery === '' ||
           normalize(link.title).includes(normalizedQuery) ||
           normalize(link.description).includes(normalizedQuery)),

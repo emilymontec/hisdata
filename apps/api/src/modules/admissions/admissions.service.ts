@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { AdmissionStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateAdmissionDto } from './dto/create-admission.dto';
@@ -109,6 +110,32 @@ export class AdmissionsService {
   async bedAvailability() {
     return this.prisma.ward.findMany({
       include: { beds: { orderBy: { code: 'asc' } } },
+    });
+  }
+
+  /**
+   * Listado de admisiones (para localizar la admisión activa de un paciente y,
+   * desde ahí, abrir los módulos clínicos asociados, ej. Enfermería).
+   */
+  async list(filters: { patientId?: string; status?: AdmissionStatus }) {
+    return this.prisma.admission.findMany({
+      where: {
+        patientId: filters.patientId || undefined,
+        status: filters.status || undefined,
+      },
+      include: {
+        patient: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            documentType: true,
+            documentNumber: true,
+          },
+        },
+        bed: { include: { ward: true } },
+      },
+      orderBy: { admittedAt: 'desc' },
     });
   }
 
