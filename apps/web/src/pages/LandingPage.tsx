@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon, IconName } from '../components/ui/Icon';
 
@@ -59,6 +60,8 @@ const ROLES = [
   'Auditoría',
 ];
 
+const FLOW = ['Admisión', 'Historia clínica', 'Órdenes', 'Farmacia'];
+
 export function LandingPage() {
   return (
     <div className="landing">
@@ -91,6 +94,15 @@ export function LandingPage() {
             </a>
           </div>
           <p className="landing-note">Acceso restringido a personal autorizado de la institución.</p>
+
+          <div className="landing-flow" aria-label="Flujo operativo">
+            {FLOW.map((step, index) => (
+              <Fragment key={step}>
+                <span className="landing-flow-step">{step}</span>
+                {index < FLOW.length - 1 && <Icon name="chevron-right" size={13} />}
+              </Fragment>
+            ))}
+          </div>
         </section>
 
         <ul className="landing-capabilities">
@@ -108,13 +120,21 @@ export function LandingPage() {
             <p>Un mismo flujo de datos, desde la admisión hasta la dispensación de medicamentos.</p>
           </div>
           <div className="landing-grid">
-            {MODULES.map((module) => (
-              <article key={module.title} className="landing-card">
+            {MODULES.map((module, index) => (
+              <article
+                key={module.title}
+                className="landing-card landing-card-in"
+                style={{ animationDelay: `${index * 45}ms` }}
+              >
                 <span className="landing-card-icon">
                   <Icon name={module.icon} size={18} />
                 </span>
                 <h3>{module.title}</h3>
                 <p>{module.description}</p>
+                <span className="landing-card-foot" aria-hidden="true">
+                  <span className="landing-card-index">{String(index + 1).padStart(2, '0')}</span>
+                  <Icon name="chevron-right" size={15} />
+                </span>
               </article>
             ))}
           </div>

@@ -19,7 +19,7 @@
 
 ---
 
-HISDATA is a modular hospital information system (HIS): a **modular NestJS monolith** with a **React + TypeScript** frontend and **PostgreSQL/Prisma**. It covers the institution's full operational flow — from patient admission to medication dispensing — with a **single clinical record** and **traceability of every sensitive action**.
+H.I.S.DATA is a modular hospital information system (H.I.S): a **modular NestJS monolith** with a **React + TypeScript** frontend and **PostgreSQL/Prisma**. It covers the institution's full operational flow — from patient admission to medication dispensing — with a **single clinical record** and **traceability of every sensitive action**.
 
 It is built from domain modules with explicit boundaries (each module exposes its `Service` and never touches another module's tables), designed for a small team that can grow toward microservices without changing language or framework.
 
