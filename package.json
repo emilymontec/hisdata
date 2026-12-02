@@ -10,7 +10,13 @@
     "build:api": "npm run build --workspace apps/api",
     "build:web": "npm run build --workspace apps/web",
     "db:up": "docker compose -f infrastructure/containers/docker-compose.yml up -d postgres",
-    "db:migrate": "npm run prisma:migrate --workspace apps/api",
-    "db:seed": "npm run prisma:seed --workspace apps/api"
+    "db:generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "db:validate": "prisma validate --schema apps/api/prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema apps/api/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "db:seed": "prisma db seed --schema apps/api/prisma/schema.prisma"
+  },
+  "prisma": {
+    "seed": "ts-node --project apps/api/tsconfig.json apps/api/prisma/seed.ts"
   }
 }

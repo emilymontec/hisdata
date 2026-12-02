@@ -28,13 +28,13 @@ Esto instala ambos workspaces (`apps/api` y `apps/web`) desde el `package.json` 
 
 ```bash
 npm run db:up                 # levanta PostgreSQL en Docker (infrastructure/containers/docker-compose.yml)
-cd apps/api
-npx prisma generate           # genera el cliente Prisma
-npx prisma validate           # valida el esquema — primer punto de falla posible, revisar con cuidado
-npx prisma migrate dev --name init   # crea la primera migración real
-cd ../..
+npm run db:generate           # genera Prisma Client usando el .env de la raíz
+npm run db:validate           # valida el esquema y las variables de entorno
+npm run db:migrate            # aplica las migraciones de desarrollo
 npm run db:seed               # roles base + usuario administrador de arranque
 ```
+
+Para usar Supabase en lugar de PostgreSQL local, omite `npm run db:up`. Mantén las variables solo en el `.env` de la raíz; los comandos de Prisma y la API cargan ese archivo.
 
 ## 4. Levantar la aplicación
 

@@ -12,10 +12,10 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
-    "prisma:seed": "ts-node prisma/seed.ts"
+    "prisma:generate": "npm --prefix ../.. run db:generate",
+    "prisma:migrate": "npm --prefix ../.. run db:migrate",
+    "prisma:deploy": "npm --prefix ../.. run db:deploy",
+    "prisma:seed": "npm --prefix ../.. run db:seed"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.0",
@@ -58,8 +58,5 @@
     "ts-jest": "^29.2.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.5.0"
-  },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
   }
 }

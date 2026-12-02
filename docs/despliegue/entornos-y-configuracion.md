@@ -15,8 +15,18 @@
 | `NODE_ENV` | Sí | `development` desactiva ciertas protecciones (ej. expone Swagger, devuelve el token de recuperación de contraseña en la respuesta para pruebas) | `development` / `production` |
 | `PORT` | No | Puerto del backend | `3000` |
 | `CORS_ORIGIN` | Sí en producción | Orígenes permitidos, separados por coma | `https://app.hisdata.ejemplo.com` |
-| `DATABASE_URL` | Sí | Cadena de conexión PostgreSQL | `postgresql://usuario:password@host:5432/hisdata` |
+| `DATABASE_URL` | Sí | Conexión PostgreSQL de la aplicación. En Supabase, usa la URL del pooler en modo transaction. | `postgresql://usuario:password@host:6543/postgres?pgbouncer=true` |
+| `DIRECT_URL` | Sí para migraciones Prisma | Conexión PostgreSQL directa o pooler Supabase en modo session; Prisma la usa para operaciones de esquema. | `postgresql://usuario:password@host:5432/postgres` |
 | `JWT_ACCESS_SECRET` | Sí | Secreto de firma de los JWT de acceso — **debe ser distinto por entorno** y nunca compartirse entre desarrollo y producción | generado con `openssl rand -hex 64` |
+
+### Conectar con Supabase
+
+1. En el panel del proyecto Supabase, abre **Connect** y copia la URI de PostgreSQL del pooler en modo **Transaction** para `DATABASE_URL` (puerto `6543`). Añade `pgbouncer=true` a sus parámetros de consulta si no está presente.
+2. Usa la URI de conexión **Direct** para `DIRECT_URL`. Si tu entorno no permite conexiones IPv6 directas, elige el pooler en modo **Session** (puerto `5432`).
+3. Sustituye los marcadores por las credenciales de tu proyecto y codifica los caracteres especiales de la contraseña para URL. No compartas ni subas estas cadenas al repositorio.
+4. Desde la raíz del repositorio, ejecuta `npm run db:deploy` para aplicar migraciones existentes. Para una base vacía en desarrollo, usa `npm run db:migrate`.
+
+La API y los comandos de Prisma cargan el `.env` de la raíz del repositorio; no copies credenciales a `apps/api/.env`. La API se conecta a PostgreSQL mediante Prisma; no necesita una clave `anon` ni `service_role` de Supabase. Conserva las credenciales de PostgreSQL solo en el backend. No uses datos reales de pacientes hasta completar las revisiones de privacidad, seguridad y cumplimiento requeridas.
 
 ## Variables de entorno (`apps/web`)
 
