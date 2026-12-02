@@ -151,6 +151,10 @@ The seed also creates demo users for the remaining roles (development only, no p
 
 The seed prints a demo admission ID (patient Carlos Mendoza). Paste it into the **Nursing** module: a nurse registers vital signs and, because the view self-refreshes every few seconds, a doctor viewing the same admission sees the update almost live.
 
+### Deploy on Render
+
+The Render Blueprint deploys the API as a Docker service and the frontend as a static site. Configure its secrets in Render, not in Git; see [docs/despliegue/render.md](docs/despliegue/render.md).
+
 ---
 
 ## File Structure

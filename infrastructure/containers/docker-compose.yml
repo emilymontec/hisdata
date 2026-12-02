@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -20,11 +18,14 @@ services:
 
   api:
     build:
-      context: ../../apps/api
-      dockerfile: Dockerfile
+      context: ../../
+      dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     env_file:
       - ../../.env
+    environment:
+      DATABASE_URL: postgresql://hisdata:hisdata_dev_password@postgres:5432/hisdata?schema=public
+      DIRECT_URL: postgresql://hisdata:hisdata_dev_password@postgres:5432/hisdata?schema=public
     depends_on:
       postgres:
         condition: service_healthy

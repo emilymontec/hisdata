@@ -28,6 +28,8 @@
 
 La API y los comandos de Prisma cargan el `.env` de la raíz del repositorio; no copies credenciales a `apps/api/.env`. La API se conecta a PostgreSQL mediante Prisma; no necesita una clave `anon` ni `service_role` de Supabase. Conserva las credenciales de PostgreSQL solo en el backend. No uses datos reales de pacientes hasta completar las revisiones de privacidad, seguridad y cumplimiento requeridas.
 
+Para desplegar la API en Docker y el frontend en Render, consulta [render.md](./render.md). Las credenciales de producción se configuran en Render y nunca se incluyen en `render.yaml`.
+
 ## Variables de entorno (`apps/web`)
 
 | Variable | Obligatoria | Descripción |

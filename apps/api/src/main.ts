@@ -37,10 +37,13 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
-  const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  const port = Number(process.env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535');
+  }
+  await app.listen(port, '0.0.0.0');
   // eslint-disable-next-line no-console
-  console.log(`HISDATA API escuchando en http://localhost:${port}/api/v1`);
+  console.log(`HISDATA API escuchando en el puerto ${port}`);
 }
 
 bootstrap();
