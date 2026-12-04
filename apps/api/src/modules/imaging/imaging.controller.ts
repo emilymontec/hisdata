@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ImagingRequestStatus } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CreateImagingReportDto } from './dto/create-report.dto';
@@ -25,6 +26,12 @@ export class ImagingController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.imagingService.createReport(id, dto, actor.id);
+  }
+
+  @Roles('MEDICO', 'ENFERMERIA', 'ADMIN')
+  @Get()
+  findAll(@Query('status') status?: ImagingRequestStatus) {
+    return this.imagingService.findAll(status);
   }
 
   @Roles('MEDICO', 'ENFERMERIA', 'ADMIN')

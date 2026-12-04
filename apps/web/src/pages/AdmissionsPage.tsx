@@ -25,7 +25,6 @@ export function AdmissionsPage() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const [currentAdmission, setCurrentAdmission] = useState<Admission | null>(null);
-  const [admissionIdInput, setAdmissionIdInput] = useState('');
   const [transferBedId, setTransferBedId] = useState('');
   const [transferReason, setTransferReason] = useState('');
 
@@ -60,10 +59,16 @@ export function AdmissionsPage() {
     }
   }
 
-  function handleTrackAdmission(event: FormEvent) {
-    event.preventDefault();
-    if (!admissionIdInput.trim()) return;
-    setCurrentAdmission({ id: admissionIdInput.trim(), status: 'DESCONOCIDO', admittedAt: '' });
+  function handleManage(admission: AdmissionSummary) {
+    setError(null);
+    setSuccess(null);
+    setCurrentAdmission({
+      id: admission.id,
+      status: admission.status,
+      admittedAt: admission.admittedAt,
+      dischargedAt: admission.dischargedAt ?? undefined,
+      bedId: admission.bed?.id,
+    });
   }
 
   async function handleTransfer(event: FormEvent) {
@@ -136,14 +141,6 @@ export function AdmissionsPage() {
         </form>
       )}
 
-      <form className="toolbar section-gap" onSubmit={handleTrackAdmission}>
-        <div className="field">
-          <label htmlFor="admissionId">O gestionar admisión existente por ID</label>
-          <input id="admissionId" value={admissionIdInput} onChange={(e) => setAdmissionIdInput(e.target.value)} />
-        </div>
-        <button className="btn-secondary" type="submit">Cargar</button>
-      </form>
-
       <div className="section-gap">
         <div className="section-title-row">
           <h2>Admisiones activas</h2>
@@ -176,6 +173,9 @@ export function AdmissionsPage() {
                     <td>{a.bed ? `${a.bed.ward.name} · ${a.bed.code}` : '—'}</td>
                     <td>{a.admittedAt ? new Date(a.admittedAt).toLocaleString('es-CO') : '—'}</td>
                     <td>
+                      <button className="btn-ghost" type="button" onClick={() => handleManage(a)}>
+                        Gestionar
+                      </button>{' '}
                       <Link className="btn-ghost" to={`/enfermeria?admision=${a.id}`}>
                         <Icon name="heart-pulse" size={14} />
                         Enfermería

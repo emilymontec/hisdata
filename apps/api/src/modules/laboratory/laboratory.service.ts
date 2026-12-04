@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { LabRequestStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { RegisterLabResultDto } from './dto/register-result.dto';
@@ -81,6 +82,32 @@ export class LaboratoryService {
     });
 
     return updatedRequest;
+  }
+
+  /** Listado de solicitudes para el tablero de laboratorio (sin exponer datos de otros módulos). */
+  async findAll(status?: LabRequestStatus) {
+    return this.prisma.labRequest.findMany({
+      where: status ? { status } : undefined,
+      include: {
+        results: true,
+        medicalOrder: {
+          select: {
+            id: true,
+            description: true,
+            patient: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                documentType: true,
+                documentNumber: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async findOne(id: string, actorUserId: string) {

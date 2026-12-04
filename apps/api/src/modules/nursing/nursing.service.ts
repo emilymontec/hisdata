@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { AdmissionsService } from '../admissions/admissions.service';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateNursingNoteDto } from './dto/create-nursing-note.dto';
 import { CreateCarePlanItemDto } from './dto/create-care-plan-item.dto';
 import { CreateMedicationAdministrationDto } from './dto/create-medication-administration.dto';
@@ -10,6 +12,8 @@ export class NursingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly admissionsService: AdmissionsService,
+    private readonly prescriptionsService: PrescriptionsService,
   ) {}
 
   async createNote(dto: CreateNursingNoteDto, authorId: string) {
@@ -114,6 +118,27 @@ export class NursingService {
     });
 
     return record;
+  }
+
+  /**
+   * Ítems de prescripción activos del paciente de una admisión, para el selector
+   * del registro MAR. Se apoya en los servicios de Admisiones y Prescripciones:
+   * este módulo no consulta sus tablas directamente.
+   */
+  async listPrescriptionItemsByAdmission(admissionId: string) {
+    const admission = await this.admissionsService.findOne(admissionId);
+    const prescriptions = await this.prescriptionsService.findByPatient(admission.patientId);
+
+    return prescriptions
+      .filter((prescription) => prescription.status === 'ACTIVE')
+      .flatMap((prescription) =>
+        prescription.items.map((item) => ({
+          id: item.id,
+          prescriptionId: prescription.id,
+          medicationName: item.medication?.name ?? item.freeTextDrug ?? 'Medicamento',
+          dosageInstructions: item.dosageInstructions,
+        })),
+      );
   }
 
   async findMedicationAdministrationsByAdmission(admissionId: string) {

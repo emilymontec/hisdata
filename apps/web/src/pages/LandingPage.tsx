@@ -162,24 +162,17 @@ export function LandingPage() {
                   <div className="app-mock-head">
                     <div>
                       <small>Panel principal</small>
-                      <strong>Buenos días, Dra. Rojas</strong>
+                      <strong>Vista general</strong>
                     </div>
-                    <span className="app-mock-pill">En vivo</span>
                   </div>
 
                   <div className="app-mock-stats">
-                    <div className="app-mock-stat">
-                      <span>Pacientes</span>
-                      <strong>1.284</strong>
-                    </div>
-                    <div className="app-mock-stat">
-                      <span>Citas de hoy</span>
-                      <strong>36</strong>
-                    </div>
-                    <div className="app-mock-stat">
-                      <span>Órdenes</span>
-                      <strong>12</strong>
-                    </div>
+                    {[0, 1, 2].map((i) => (
+                      <div className="app-mock-stat" key={i}>
+                        <span className="skeleton" style={{ height: 7, width: '55%', marginBottom: 6 }} />
+                        <span className="skeleton" style={{ height: 14, width: '40%' }} />
+                      </div>
+                    ))}
                   </div>
 
                   <div className="app-mock-table">
@@ -188,21 +181,13 @@ export function LandingPage() {
                       <span>Servicio</span>
                       <span>Estado</span>
                     </div>
-                    <div className="app-mock-row">
-                      <b>P. Ramírez</b>
-                      <span>Urgencias</span>
-                      <span className="app-mock-tag is-warning">En espera</span>
-                    </div>
-                    <div className="app-mock-row">
-                      <b>L. Cárdenas</b>
-                      <span>Hospitalización</span>
-                      <span className="app-mock-tag">En atención</span>
-                    </div>
-                    <div className="app-mock-row">
-                      <b>M. Ospina</b>
-                      <span>Consulta externa</span>
-                      <span className="app-mock-tag is-success">Alta</span>
-                    </div>
+                    {[0, 1, 2].map((i) => (
+                      <div className="app-mock-row" key={i}>
+                        <span className="skeleton" style={{ height: 8, width: '70%' }} />
+                        <span className="skeleton" style={{ height: 8, width: '60%' }} />
+                        <span className="skeleton" style={{ height: 8, width: '50%' }} />
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>

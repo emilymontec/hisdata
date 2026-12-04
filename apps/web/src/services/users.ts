@@ -24,6 +24,17 @@ export interface UpdateUserInput {
   status?: 'ACTIVE' | 'SUSPENDED' | 'LOCKED';
 }
 
+export interface PractitionerOption {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+export async function listPractitioners(): Promise<PractitionerOption[]> {
+  const { data } = await api.get('/users/profesionales');
+  return data;
+}
+
 export async function listUsers(): Promise<ManagedUser[]> {
   const { data } = await api.get('/users');
   return data;

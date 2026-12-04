@@ -4,6 +4,7 @@ import {
   CarePlanItem,
   MedicationAdministration,
   NursingNote,
+  PrescriptionItemOption,
   completeCarePlanItem,
   createCarePlanItem,
   createMedicationAdministration,
@@ -11,7 +12,9 @@ import {
   listCarePlanByAdmission,
   listMedicationAdministrationsByAdmission,
   listNotesByAdmission,
+  listPrescriptionItemsByAdmission,
 } from '../services/nursing';
+import { AdmissionSummary, listAdmissions } from '../services/admissions';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 
@@ -20,12 +23,14 @@ const LIVE_REFRESH_MS = 5000;
 
 export function NursingPage() {
   const [searchParams] = useSearchParams();
+  const [admissions, setAdmissions] = useState<AdmissionSummary[]>([]);
   const [admissionId, setAdmissionId] = useState('');
   const [activeAdmissionId, setActiveAdmissionId] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [notes, setNotes] = useState<NursingNote[]>([]);
   const [carePlan, setCarePlan] = useState<CarePlanItem[]>([]);
   const [administrations, setAdministrations] = useState<MedicationAdministration[]>([]);
+  const [prescriptionItems, setPrescriptionItems] = useState<PrescriptionItemOption[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [observation, setObservation] = useState('');
@@ -39,16 +44,30 @@ export function NursingPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function loadAll(id: string) {
-    const [notesData, carePlanData, adminData] = await Promise.all([
+    const [notesData, carePlanData, adminData, itemsData] = await Promise.all([
       listNotesByAdmission(id),
       listCarePlanByAdmission(id).catch(() => []),
       listMedicationAdministrationsByAdmission(id).catch(() => []),
+      listPrescriptionItemsByAdmission(id).catch(() => []),
     ]);
     setNotes(notesData);
     setCarePlan(carePlanData);
     setAdministrations(adminData);
+    setPrescriptionItems(itemsData);
     setLastUpdated(new Date());
   }
+
+  async function loadAdmissions() {
+    try {
+      setAdmissions(await listAdmissions({ status: 'ADMITTED' }));
+    } catch {
+      setAdmissions([]);
+    }
+  }
+
+  useEffect(() => {
+    loadAdmissions();
+  }, []);
 
   // Refresco automático: si un médico tiene abierta la misma admisión, verá casi en vivo
   // las notas y signos vitales que registra enfermería (sin recargar la página).
@@ -172,10 +191,22 @@ export function NursingPage() {
 
       <form className="toolbar" onSubmit={handleLoad}>
         <div className="field">
-          <label htmlFor="admissionId">ID de admisión</label>
-          <input id="admissionId" value={admissionId} onChange={(e) => setAdmissionId(e.target.value)} />
+          <label htmlFor="admissionId">Admisión</label>
+          <select id="admissionId" value={admissionId} onChange={(e) => setAdmissionId(e.target.value)}>
+            <option value="">Seleccionar admisión…</option>
+            {admissions.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.patient.lastName}, {a.patient.firstName}
+                {a.bed ? ` · ${a.bed.ward.name} ${a.bed.code}` : ' · sin cama'}
+              </option>
+            ))}
+            {admissionId && !admissions.some((a) => a.id === admissionId) && (
+              <option value={admissionId}>Admisión {admissionId.slice(0, 8)}…</option>
+            )}
+          </select>
         </div>
         <button className="btn-secondary" type="submit">Cargar</button>
+        <button className="btn-secondary" type="button" onClick={loadAdmissions}>Actualizar admisiones</button>
       </form>
 
       {error && <p className="error-text">{error}</p>}
@@ -247,14 +278,31 @@ export function NursingPage() {
 
           <form className="toolbar" onSubmit={handleRegisterAdministration}>
             <div className="field">
-              <label htmlFor="itemId">ID del ítem de prescripción</label>
-              <input id="itemId" required value={prescriptionItemId} onChange={(e) => setPrescriptionItemId(e.target.value)} />
+              <label htmlFor="itemId">Ítem de prescripción activa</label>
+              <select
+                id="itemId"
+                required
+                value={prescriptionItemId}
+                onChange={(e) => setPrescriptionItemId(e.target.value)}
+                disabled={prescriptionItems.length === 0}
+              >
+                <option value="">
+                  {prescriptionItems.length === 0 ? 'Sin prescripciones activas' : 'Seleccionar medicamento…'}
+                </option>
+                {prescriptionItems.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.medicationName} · {item.dosageInstructions}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="field">
               <label htmlFor="adminNotes">Notas (opcional)</label>
               <input id="adminNotes" value={administrationNotes} onChange={(e) => setAdministrationNotes(e.target.value)} />
             </div>
-            <button className="btn-primary" type="submit">Registrar administración</button>
+            <button className="btn-primary" type="submit" disabled={prescriptionItems.length === 0}>
+              Registrar administración
+            </button>
           </form>
 
           {administrations.length > 0 ? (

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { LabRequestStatus } from '@prisma/client';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RegisterLabResultDto } from './dto/register-result.dto';
@@ -31,6 +32,12 @@ export class LaboratoryController {
   @Patch(':id/validar-publicar')
   validateAndPublish(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
     return this.laboratoryService.validateAndPublish(id, actor.id);
+  }
+
+  @Roles('MEDICO', 'ENFERMERIA', 'ADMIN')
+  @Get()
+  findAll(@Query('status') status?: LabRequestStatus) {
+    return this.laboratoryService.findAll(status);
   }
 
   @Roles('MEDICO', 'ENFERMERIA', 'ADMIN')

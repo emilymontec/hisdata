@@ -144,6 +144,18 @@ export class AdmissionsService {
     });
   }
 
+  async findOne(id: string) {
+    const admission = await this.prisma.admission.findUnique({
+      where: { id },
+      include: {
+        patient: { select: { id: true, firstName: true, lastName: true } },
+        bed: { include: { ward: true } },
+      },
+    });
+    if (!admission) throw new NotFoundException('Admisión no encontrada.');
+    return admission;
+  }
+
   // ── Estructura física (administración) ─────────────────────────────────
   // CRUD simple de pabellones/camas. No modela sedes ni pisos como entidades propias
   // todavía (ver docs/gestion/decisiones-pendientes.md si se requiere ese nivel de detalle).

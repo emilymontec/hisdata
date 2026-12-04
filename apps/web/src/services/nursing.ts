@@ -76,3 +76,19 @@ export async function listMedicationAdministrationsByAdmission(
   const { data } = await api.get('/nursing-notes/administraciones', { params: { admissionId } });
   return data;
 }
+
+export interface PrescriptionItemOption {
+  id: string;
+  prescriptionId: string;
+  medicationName: string;
+  dosageInstructions: string;
+}
+
+export async function listPrescriptionItemsByAdmission(
+  admissionId: string,
+): Promise<PrescriptionItemOption[]> {
+  const { data } = await api.get('/nursing-notes/items-prescripcion', {
+    params: { admissionId },
+  });
+  return data;
+}

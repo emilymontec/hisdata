@@ -85,6 +85,15 @@ export class UsersService {
     return users.map(this.sanitize);
   }
 
+  /** Profesionales activos para selectores de agenda (sin datos sensibles). */
+  async listPractitioners() {
+    return this.prisma.user.findMany({
+      where: { status: 'ACTIVE', role: { code: 'MEDICO' } },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    });
+  }
+
   async findOne(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id }, include: { role: true } });
     if (!user) throw new NotFoundException('Usuario no encontrado.');

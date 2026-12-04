@@ -60,4 +60,10 @@ export class NursingController {
   medicationAdministrationsByAdmission(@Query('admissionId') admissionId: string) {
     return this.nursingService.findMedicationAdministrationsByAdmission(admissionId);
   }
+
+  @Roles('ENFERMERIA', 'MEDICO', 'ADMIN')
+  @Get('items-prescripcion')
+  prescriptionItemsByAdmission(@Query('admissionId') admissionId: string) {
+    return this.nursingService.listPrescriptionItemsByAdmission(admissionId);
+  }
 }

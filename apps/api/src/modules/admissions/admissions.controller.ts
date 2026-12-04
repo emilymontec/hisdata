@@ -36,6 +36,12 @@ export class AdmissionsController {
     return this.admissionsService.bedAvailability();
   }
 
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO', 'ENFERMERIA')
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.admissionsService.findOne(id);
+  }
+
   @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO')
   @Patch(':id/traslado')
   transfer(

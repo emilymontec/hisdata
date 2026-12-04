@@ -55,6 +55,34 @@ export class AppointmentsService {
     });
   }
 
+  /**
+   * Agenda por rango. Sin `practitionerId` devuelve todas las citas del rango
+   * (útil para administración); con `practitionerId` filtra por profesional.
+   * Incluye datos mínimos del paciente y del profesional para el tablero.
+   */
+  async findByRange(from: Date, to: Date, practitionerId?: string) {
+    return this.prisma.appointment.findMany({
+      where: {
+        practitionerId: practitionerId || undefined,
+        startsAt: { gte: from },
+        endsAt: { lte: to },
+      },
+      include: {
+        patient: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            documentType: true,
+            documentNumber: true,
+          },
+        },
+        practitioner: { select: { id: true, firstName: true, lastName: true } },
+      },
+      orderBy: { startsAt: 'asc' },
+    });
+  }
+
   /** Citas agendadas para el día actual (indicador agregado del panel). */
   async countToday() {
     const start = new Date();

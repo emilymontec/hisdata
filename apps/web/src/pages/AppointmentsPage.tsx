@@ -12,6 +12,7 @@ import {
   markWaitlistScheduled,
 } from '../services/appointments';
 import { Patient } from '../services/patients';
+import { PractitionerOption, listPractitioners } from '../services/users';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -26,6 +27,8 @@ export function AppointmentsPage() {
   const { user } = useAuth();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [practitioners, setPractitioners] = useState<PractitionerOption[]>([]);
+  const [practitionerId, setPractitionerId] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [reason, setReason] = useState('');
@@ -41,6 +44,13 @@ export function AppointmentsPage() {
 
   useEffect(() => {
     loadWaitlist();
+    listPractitioners()
+      .then((data) => {
+        setPractitioners(data);
+        if (user?.role === 'MEDICO') setPractitionerId(user.id);
+      })
+      .catch(() => setPractitioners([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleAddToWaitlist() {
@@ -70,12 +80,14 @@ export function AppointmentsPage() {
     event.preventDefault();
     setError(null);
     if (!patient) return;
+    if (!practitionerId) {
+      setError('Selecciona el profesional que atenderá la cita.');
+      return;
+    }
     try {
-      // Provisional: usa el propio usuario autenticado como profesional de la cita
-      // hasta que exista un selector de profesionales en el frontend oficial.
       await createAppointment({
         patientId: patient.id,
-        practitionerId: user!.id,
+        practitionerId,
         startsAt,
         endsAt,
         reason: reason || undefined,
@@ -125,6 +137,22 @@ export function AppointmentsPage() {
           <form className="card section-gap card-md" onSubmit={handleCreate}>
             <h2>Nueva cita</h2>
             {error && <p className="error-text">{error}</p>}
+            <div className="field">
+              <label htmlFor="practitioner">Profesional</label>
+              <select
+                id="practitioner"
+                required
+                value={practitionerId}
+                onChange={(e) => setPractitionerId(e.target.value)}
+              >
+                <option value="">Seleccionar profesional…</option>
+                {practitioners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.lastName}, {p.firstName}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="field">
               <label htmlFor="startsAt">Inicio</label>
               <input

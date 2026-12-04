@@ -1,5 +1,19 @@
 import { api } from './api';
 
+export interface AppointmentPatient {
+  id: string;
+  firstName: string;
+  lastName: string;
+  documentType: string;
+  documentNumber: string;
+}
+
+export interface AppointmentPractitioner {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
 export interface Appointment {
   id: string;
   patientId: string;
@@ -8,6 +22,8 @@ export interface Appointment {
   endsAt: string;
   status: string;
   reason?: string;
+  patient?: AppointmentPatient;
+  practitioner?: AppointmentPractitioner;
 }
 
 export interface CreateAppointmentInput {
@@ -53,6 +69,17 @@ export async function listAppointmentsByPractitioner(
 ): Promise<Appointment[]> {
   const { data } = await api.get(`/appointments/profesional/${practitionerId}`, {
     params: { desde, hasta },
+  });
+  return data;
+}
+
+export async function listAppointmentsByRange(
+  desde: string,
+  hasta: string,
+  practitionerId?: string,
+): Promise<Appointment[]> {
+  const { data } = await api.get('/appointments', {
+    params: { desde, hasta, practitionerId: practitionerId || undefined },
   });
   return data;
 }

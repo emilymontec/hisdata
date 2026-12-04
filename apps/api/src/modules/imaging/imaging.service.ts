@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ImagingRequestStatus } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateImagingReportDto } from './dto/create-report.dto';
@@ -46,6 +47,32 @@ export class ImagingService {
     });
 
     return report;
+  }
+
+  /** Listado de solicitudes para el tablero de imagenología. */
+  async findAll(status?: ImagingRequestStatus) {
+    return this.prisma.imagingRequest.findMany({
+      where: status ? { status } : undefined,
+      include: {
+        report: true,
+        medicalOrder: {
+          select: {
+            id: true,
+            description: true,
+            patient: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                documentType: true,
+                documentNumber: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async findOne(id: string, actorUserId: string) {

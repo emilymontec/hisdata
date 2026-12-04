@@ -26,6 +26,20 @@ export class AppointmentsController {
   }
 
   @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO')
+  @Get()
+  listByRange(
+    @Query('desde') desde: string,
+    @Query('hasta') hasta: string,
+    @Query('practitionerId') practitionerId: string | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    // Un médico solo consulta su propia agenda; administración puede ver todas
+    // o filtrar por profesional.
+    const filter = actor.roleCode === 'MEDICO' ? actor.id : practitionerId || undefined;
+    return this.appointmentsService.findByRange(new Date(desde), new Date(hasta), filter);
+  }
+
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO')
   @Get('profesional/:practitionerId')
   byPractitioner(
     @Param('practitionerId') practitionerId: string,

@@ -1,17 +1,26 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import {
   LabRequest,
   getLabRequest,
+  listLabRequests,
   registerResult,
   registerSampleCollected,
   validateAndPublish,
 } from '../services/laboratory';
 import { useAuth } from '../context/AuthContext';
 import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+
+function statusBadgeClass(status: string) {
+  if (status === 'PENDING') return 'badge badge-warning';
+  if (status === 'RESULT_REGISTERED' || status === 'SAMPLE_COLLECTED') return 'badge badge-primary';
+  return 'badge badge-success';
+}
 
 export function LaboratoryPage() {
   const { user } = useAuth();
-  const [requestId, setRequestId] = useState('');
+  const [requests, setRequests] = useState<LabRequest[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
   const [request, setRequest] = useState<LabRequest | null>(null);
   const [parameter, setParameter] = useState('');
   const [value, setValue] = useState('');
@@ -19,6 +28,19 @@ export function LaboratoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   const isMedico = user?.role === 'MEDICO';
+
+  async function loadList() {
+    setLoadingList(true);
+    setError(null);
+    try {
+      setRequests(await listLabRequests());
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'No se pudieron cargar las solicitudes.');
+      setRequests([]);
+    } finally {
+      setLoadingList(false);
+    }
+  }
 
   async function load(id: string) {
     setError(null);
@@ -31,15 +53,15 @@ export function LaboratoryPage() {
     }
   }
 
-  async function handleLoad(event: FormEvent) {
-    event.preventDefault();
-    if (requestId.trim()) await load(requestId.trim());
-  }
+  useEffect(() => {
+    loadList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSample() {
     if (!request) return;
     await registerSampleCollected(request.id);
-    await load(request.id);
+    await Promise.all([load(request.id), loadList()]);
   }
 
   async function handleResult(event: FormEvent) {
@@ -50,7 +72,7 @@ export function LaboratoryPage() {
       setParameter('');
       setValue('');
       setUnit('');
-      await load(request.id);
+      await Promise.all([load(request.id), loadList()]);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo registrar el resultado.');
     }
@@ -60,7 +82,7 @@ export function LaboratoryPage() {
     if (!request) return;
     try {
       await validateAndPublish(request.id);
-      await load(request.id);
+      await Promise.all([load(request.id), loadList()]);
     } catch (err: any) {
       setError(err?.response?.data?.message ?? 'No se pudo validar/publicar.');
     }
@@ -75,19 +97,75 @@ export function LaboratoryPage() {
         description="Seguimiento de solicitudes, muestras y resultados de laboratorio."
       />
 
-      <form className="toolbar" onSubmit={handleLoad}>
-        <div className="field">
-          <label htmlFor="requestId">ID de solicitud de laboratorio</label>
-          <input id="requestId" value={requestId} onChange={(e) => setRequestId(e.target.value)} />
-        </div>
-        <button className="btn-secondary" type="submit">Cargar</button>
-      </form>
+      <div className="section-title-row">
+        <h2>Solicitudes de laboratorio</h2>
+        <button className="btn-secondary" type="button" onClick={loadList} disabled={loadingList}>
+          {loadingList ? 'Cargando…' : 'Actualizar'}
+        </button>
+      </div>
 
       {error && <p className="error-text">{error}</p>}
 
+      {requests.length > 0 ? (
+        <div className="table-wrap">
+          <table className="simple-table">
+            <thead>
+              <tr>
+                <th>Paciente</th>
+                <th>Orden</th>
+                <th>Estado</th>
+                <th>Resultados</th>
+                <th>Fecha</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {requests.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    {r.medicalOrder?.patient
+                      ? `${r.medicalOrder.patient.lastName}, ${r.medicalOrder.patient.firstName}`
+                      : '—'}
+                    {r.medicalOrder?.patient && (
+                      <div className="text-muted">
+                        {r.medicalOrder.patient.documentType} {r.medicalOrder.patient.documentNumber}
+                      </div>
+                    )}
+                  </td>
+                  <td>{r.medicalOrder?.description ?? '—'}</td>
+                  <td><span className={statusBadgeClass(r.status)}>{r.status}</span></td>
+                  <td>{r.results.length}</td>
+                  <td>{r.createdAt ? new Date(r.createdAt).toLocaleString('es-CO') : '—'}</td>
+                  <td>
+                    <button className="btn-ghost" type="button" onClick={() => load(r.id)}>
+                      Abrir
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState
+          icon="flask"
+          title="Sin solicitudes"
+          description="No hay solicitudes de laboratorio registradas todavía."
+        />
+      )}
+
       {request && (
         <div className="card section-gap">
-          <p>Estado actual: <span className={`badge ${request.status === 'PENDING' ? 'badge-warning' : request.status === 'RESULT_REGISTERED' ? 'badge-primary' : 'badge-success'}`}>{request.status}</span></p>
+          <div className="card-title-row">
+            <h2>Solicitud seleccionada</h2>
+            <span className={`badge ${statusBadgeClass(request.status)}`}>{request.status}</span>
+          </div>
+          {request.medicalOrder?.patient && (
+            <p className="text-muted">
+              {request.medicalOrder.patient.lastName}, {request.medicalOrder.patient.firstName} ·{' '}
+              {request.medicalOrder.description}
+            </p>
+          )}
 
           {request.status === 'PENDING' && (
             <button className="btn-secondary" onClick={handleSample}>Registrar toma de muestra</button>

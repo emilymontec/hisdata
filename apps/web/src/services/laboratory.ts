@@ -9,11 +9,30 @@ export interface LabResult {
   validatedAt?: string;
 }
 
+export interface LabRequestPatient {
+  id: string;
+  firstName: string;
+  lastName: string;
+  documentType: string;
+  documentNumber: string;
+}
+
 export interface LabRequest {
   id: string;
   status: string;
   sampleCollectedAt?: string;
   results: LabResult[];
+  createdAt?: string;
+  medicalOrder?: {
+    id: string;
+    description: string;
+    patient: LabRequestPatient;
+  };
+}
+
+export async function listLabRequests(status?: string): Promise<LabRequest[]> {
+  const { data } = await api.get('/lab-requests', { params: { status } });
+  return data;
 }
 
 export async function getLabRequest(id: string): Promise<LabRequest> {

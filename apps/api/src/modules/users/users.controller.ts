@@ -43,6 +43,13 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
+  // Debe declararse antes de '@Get(:id)' para que 'profesionales' no se interprete como un id.
+  @Roles('ADMIN', 'ADMINISTRATIVO', 'MEDICO', 'ENFERMERIA')
+  @Get('profesionales')
+  listPractitioners() {
+    return this.usersService.listPractitioners();
+  }
+
   @Roles('ADMIN')
   @Get(':id')
   findOne(@Param('id') id: string) {
