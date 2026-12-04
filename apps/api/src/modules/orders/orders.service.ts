@@ -47,6 +47,13 @@ export class OrdersService {
     return order;
   }
 
+  /** Órdenes aún no completadas ni canceladas (indicador agregado del panel). */
+  async countPending() {
+    return this.prisma.medicalOrder.count({
+      where: { status: { in: ['REQUESTED', 'IN_PROGRESS'] } },
+    });
+  }
+
   async findByPatient(patientId: string) {
     return this.prisma.medicalOrder.findMany({
       where: { patientId },

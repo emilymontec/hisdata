@@ -27,11 +27,8 @@ interface TimelineEvent {
 
 const QUICK_LINKS: { to: string; label: string; icon: IconName }[] = [
   { to: '/historia-clinica', label: 'Historia clínica', icon: 'file-text' },
-  { to: '/consultas', label: 'Consultas', icon: 'stethoscope' },
-  { to: '/citas', label: 'Citas', icon: 'calendar' },
   { to: '/ordenes', label: 'Órdenes médicas', icon: 'clipboard' },
   { to: '/prescripciones', label: 'Prescripciones', icon: 'pill' },
-  { to: '/certificados', label: 'Certificados', icon: 'badge-check' },
 ];
 
 function calculateAge(dateOfBirth: string): number | null {

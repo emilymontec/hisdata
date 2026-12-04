@@ -78,6 +78,11 @@ export class PatientsService {
     });
   }
 
+  /** Total de pacientes registrados (indicador agregado del panel). */
+  async countRegistered() {
+    return this.prisma.patient.count();
+  }
+
   async findOne(id: string) {
     const patient = await this.prisma.patient.findUnique({ where: { id } });
     if (!patient) throw new NotFoundException('Paciente no encontrado.');

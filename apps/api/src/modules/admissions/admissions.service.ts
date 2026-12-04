@@ -107,6 +107,11 @@ export class AdmissionsService {
     return updated;
   }
 
+  /** Camas marcadas como ocupadas (indicador agregado del panel). */
+  async countOccupiedBeds() {
+    return this.prisma.bed.count({ where: { isOccupied: true } });
+  }
+
   async bedAvailability() {
     return this.prisma.ward.findMany({
       include: { beds: { orderBy: { code: 'asc' } } },

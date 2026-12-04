@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { canAccess } from '../config/access';
+import { RoleCode, canAccess } from '../config/access';
 import { Appointment, listAppointmentsByPractitioner } from '../services/appointments';
+import { DashboardSummary, getDashboardSummary } from '../services/dashboard';
 import { Icon, IconName } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatCard } from '../components/ui/StatCard';
@@ -16,66 +17,48 @@ interface QuickLink {
   icon: IconName;
 }
 
-interface QuickGroup {
-  label: string;
-  links: QuickLink[];
-}
+/**
+ * Accesos rápidos del panel: solo un puñado de atajos por rol, los de uso más frecuente.
+ * El catálogo completo de módulos vive en la barra de navegación lateral; aquí NO se replica.
+ */
+const QUICK_LINKS_BY_ROLE: Record<RoleCode, QuickLink[]> = {
+  ADMIN: [
+    { to: '/usuarios', title: 'Usuarios y roles', description: 'Gestionar usuarios, roles y permisos.', icon: 'users' },
+    { to: '/estructura-fisica', title: 'Estructura física', description: 'Pabellones, camas y ocupación.', icon: 'bed' },
+    { to: '/auditoria', title: 'Auditoría', description: 'Trazabilidad de accesos y acciones.', icon: 'shield' },
+  ],
+  MEDICO: [
+    { to: '/agenda', title: 'Mi agenda', description: 'Citas del día por profesional.', icon: 'calendar' },
+    { to: '/historia-clinica', title: 'Historia clínica', description: 'Antecedentes, notas y diagnósticos.', icon: 'file-text' },
+    { to: '/prescripciones', title: 'Prescripciones', description: 'Registrar y consultar prescripciones.', icon: 'pill' },
+  ],
+  ENFERMERIA: [
+    { to: '/enfermeria', title: 'Enfermería', description: 'Notas y seguimiento asistencial.', icon: 'heart-pulse' },
+    { to: '/farmacia/dispensacion', title: 'Dispensación', description: 'Entrega de medicamentos prescritos.', icon: 'capsule' },
+    { to: '/urgencias', title: 'Urgencias', description: 'Tablero de pacientes y triage.', icon: 'heart-pulse' },
+  ],
+  ADMINISTRATIVO: [
+    { to: '/pacientes', title: 'Pacientes', description: 'Registrar y consultar pacientes.', icon: 'users' },
+    { to: '/citas', title: 'Citas', description: 'Programar y reprogramar citas.', icon: 'calendar' },
+    { to: '/admisiones', title: 'Admisiones', description: 'Ingresos y ocupación de camas.', icon: 'bed' },
+  ],
+  AUDITOR: [
+    { to: '/auditoria', title: 'Auditoría', description: 'Trazabilidad de accesos y acciones sensibles.', icon: 'shield' },
+  ],
+  PACIENTE: [
+    { to: '/notificaciones', title: 'Notificaciones', description: 'Avisos y recordatorios.', icon: 'bell' },
+    { to: '/perfil', title: 'Mi perfil', description: 'Datos de tu cuenta.', icon: 'users' },
+  ],
+};
 
-const QUICK_GROUPS: QuickGroup[] = [
-  {
-    label: 'General',
-    links: [
-      { to: '/pacientes', title: 'Pacientes', description: 'Registrar, buscar y actualizar información de pacientes.', icon: 'users' },
-      { to: '/citas', title: 'Citas', description: 'Programar, reprogramar y consultar la agenda.', icon: 'calendar' },
-      { to: '/agenda', title: 'Agenda', description: 'Vista diaria o semanal de citas por profesional.', icon: 'calendar' },
-    ],
-  },
-  {
-    label: 'Atención clínica',
-    links: [
-      { to: '/historia-clinica', title: 'Historia clínica', description: 'Consultar antecedentes, notas y diagnósticos.', icon: 'file-text' },
-      { to: '/consultas', title: 'Consultas médicas', description: 'Registrar hallazgos, evolución y plan de manejo.', icon: 'stethoscope' },
-      { to: '/enfermeria', title: 'Enfermería', description: 'Notas de enfermería y seguimiento asistencial.', icon: 'heart-pulse' },
-      { to: '/admisiones', title: 'Admisiones', description: 'Ingresos, traslados, egresos y ocupación de camas.', icon: 'bed' },
-      { to: '/urgencias', title: 'Urgencias', description: 'Tablero de pacientes activos y clasificación por triage.', icon: 'heart-pulse' },
-    ],
-  },
-  {
-    label: 'Apoyo diagnóstico',
-    links: [
-      { to: '/ordenes', title: 'Órdenes médicas', description: 'Solicitar y dar seguimiento a procedimientos.', icon: 'clipboard' },
-      { to: '/laboratorio', title: 'Laboratorio', description: 'Muestras, resultados y validación de reportes.', icon: 'flask' },
-      { to: '/imagenologia', title: 'Imagenología', description: 'Solicitudes e informes de imágenes diagnósticas.', icon: 'scan' },
-      { to: '/prescripciones', title: 'Prescripciones', description: 'Registro y consulta de prescripciones médicas.', icon: 'pill' },
-      { to: '/farmacia', title: 'Farmacia', description: 'Catálogo, inventario farmacéutico y dispensación.', icon: 'capsule' },
-    ],
-  },
-  {
-    label: 'Administración',
-    links: [
-      { to: '/inventario', title: 'Inventario', description: 'Insumos, equipos y movimientos de recursos.', icon: 'package' },
-      { to: '/certificados', title: 'Certificados', description: 'Emisión y consulta de certificados y remisiones.', icon: 'badge-check' },
-      { to: '/notificaciones', title: 'Notificaciones', description: 'Avisos internos y recordatorios del sistema.', icon: 'bell' },
-      { to: '/auditoria', title: 'Auditoría', description: 'Trazabilidad de accesos y acciones sensibles.', icon: 'shield' },
-      { to: '/usuarios', title: 'Usuarios y roles', description: 'Gestión de usuarios, roles y permisos.', icon: 'users' },
-      { to: '/estructura-fisica', title: 'Estructura física', description: 'Pabellones, camas y ocupación del servicio.', icon: 'bed' },
-    ],
-  },
-];
+/** Roles que pueden ver los indicadores agregados del panel. */
+const STATS_ROLES: RoleCode[] = ['ADMIN', 'ADMINISTRATIVO', 'MEDICO', 'ENFERMERIA'];
 
 function greeting() {
   const hour = new Date().getHours();
   if (hour < 12) return 'Buenos días';
   if (hour < 19) return 'Buenas tardes';
   return 'Buenas noches';
-}
-
-/** Normaliza para comparar sin distinguir mayúsculas ni acentos. */
-function normalize(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 }
 
 function statusBadgeClass(status: string) {
@@ -166,24 +149,46 @@ function TodayAppointmentsForDoctor({ practitionerId }: { practitionerId: string
   );
 }
 
+/** Indicadores agregados reales del panel (conteos del backend, sin datos inventados). */
+function DashboardStats() {
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    getDashboardSummary()
+      .then(setSummary)
+      .catch(() => setError(true));
+  }, []);
+
+  if (error) {
+    return (
+      <div className="callout callout-info">
+        <Icon name="info" size={17} />
+        <span>No se pudieron cargar los indicadores del panel. Recarga la página para reintentar.</span>
+      </div>
+    );
+  }
+
+  const value = (n?: number) => (summary ? (n ?? 0) : '…');
+
+  return (
+    <div className="stat-grid">
+      <StatCard icon="users" label="Pacientes registrados" value={value(summary?.patients)} tone="primary" />
+      <StatCard icon="calendar" label="Citas de hoy" value={value(summary?.appointmentsToday)} tone="accent" />
+      <StatCard icon="bed" label="Camas ocupadas" value={value(summary?.bedsOccupied)} tone="warning" />
+      <StatCard icon="clipboard" label="Órdenes pendientes" value={value(summary?.pendingOrders)} tone="success" />
+    </div>
+  );
+}
+
 export function HomePage() {
   const { user } = useAuth();
   const isMedico = user?.role === 'MEDICO';
-  const [query, setQuery] = useState('');
+  const canSeeStats = !!user?.role && STATS_ROLES.includes(user.role as RoleCode);
 
-  const normalizedQuery = normalize(query.trim());
-  const visibleGroups = QUICK_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter(
-      (link) =>
-        canAccess(user?.role, link.to) &&
-        (normalizedQuery === '' ||
-          normalize(link.title).includes(normalizedQuery) ||
-          normalize(link.description).includes(normalizedQuery)),
-    ),
-  })).filter((group) => group.links.length > 0);
-
-  const totalVisible = visibleGroups.reduce((sum, group) => sum + group.links.length, 0);
+  const quickLinks = (user?.role ? QUICK_LINKS_BY_ROLE[user.role as RoleCode] ?? [] : []).filter(
+    (link) => canAccess(user?.role, link.to),
+  );
 
   return (
     <div>
@@ -191,109 +196,47 @@ export function HomePage() {
         eyebrow="Panel principal"
         eyebrowIcon="home"
         title={`${greeting()}, ${user?.firstName ?? ''}`}
-        description="Este es el punto de partida de HISDATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
+        description="Este es tu punto de partida en HISDATA. Aquí tienes tus atajos más frecuentes; el resto de módulos está en el menú lateral."
         actions={<LiveClock />}
       />
 
-      {isMedico && user ? (
-        <TodayAppointmentsForDoctor practitionerId={user.id} />
-      ) : (
-        <>
-          <div className="stat-grid">
-            <StatCard icon="users" label="Pacientes activos" value="—" tone="primary" />
-            <StatCard icon="calendar" label="Citas de hoy" value="—" tone="accent" />
-            <StatCard icon="bed" label="Camas ocupadas" value="—" tone="warning" />
-            <StatCard icon="clipboard" label="Órdenes pendientes" value="—" tone="success" />
-          </div>
+      {canSeeStats && <DashboardStats />}
 
-          <div className="callout callout-info">
-            <Icon name="info" size={17} />
-            <span>
-              Los contadores del panel son un espacio reservado: se conectarán a indicadores reales
-              del módulo de <strong>Reportes y analítica</strong> en un incremento posterior, una vez
-              definidas las métricas con los responsables de cada área. {user?.role === 'ENFERMERIA'
-                ? 'Un tablero de tareas del turno para enfermería está pendiente de un endpoint específico (ver decisiones pendientes).'
-                : user?.role === 'ADMINISTRATIVO'
-                  ? 'Un listado de llegadas pendientes para admisiones está pendiente de un endpoint específico (ver decisiones pendientes).'
-                  : ''}
-            </span>
-          </div>
-        </>
-      )}
+      {isMedico && user && <TodayAppointmentsForDoctor practitionerId={user.id} />}
 
       <div className="section-title-row section-gap">
         <h2>Accesos rápidos</h2>
-        <span className="section-sub">
-          Agrupados por dominio funcional
-          {normalizedQuery !== '' ? ` · ${totalVisible} resultado${totalVisible === 1 ? '' : 's'}` : ''}
-        </span>
+        <span className="section-sub">Tus rutas más frecuentes · el catálogo completo está en el menú lateral</span>
       </div>
 
-      <div className="home-quick-toolbar">
-        <span className="home-quick-search">
-          <Icon name="search" size={15} />
-          <label htmlFor="quick-filter" className="sr-only">
-            Filtrar módulos por nombre o descripción
-          </label>
-          <input
-            id="quick-filter"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filtrar módulos por nombre o descripción…"
-          />
-          {query !== '' && (
-            <button
-              type="button"
-              className="home-quick-clear"
-              onClick={() => setQuery('')}
-              aria-label="Limpiar filtro"
-              title="Limpiar filtro"
-            >
-              <Icon name="x" size={14} />
-            </button>
-          )}
-        </span>
-      </div>
-
-      {visibleGroups.length === 0 ? (
+      {quickLinks.length === 0 ? (
         <EmptyState
-          icon="search"
-          title="Sin resultados"
-          description={`Ningún módulo coincide con «${query.trim()}».`}
-          action={
-            <button type="button" className="btn-secondary" onClick={() => setQuery('')}>
-              Limpiar filtro
-            </button>
-          }
+          icon="home"
+          title="Sin atajos"
+          description="Usa el menú lateral para navegar entre los módulos habilitados para tu rol."
         />
       ) : (
-        visibleGroups.map((group) => (
-          <div key={group.label} className="home-quick-group">
-            <h3 className="home-quick-group-title">{group.label}</h3>
-            <div className="quick-links-grid">
-              {group.links.map((link, index) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="quick-link-card home-card-in"
-                  style={{ animationDelay: `${index * 30}ms` }}
-                >
-                  <span className="quick-link-icon">
-                    <Icon name={link.icon} size={19} />
-                  </span>
-                  <span>
-                    <div className="quick-link-title">{link.title}</div>
-                    <p className="quick-link-desc">{link.description}</p>
-                  </span>
-                  <span className="quick-link-arrow" aria-hidden="true">
-                    <Icon name="chevron-right" size={16} />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        ))
+        <div className="quick-links-grid">
+          {quickLinks.map((link, index) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className="quick-link-card home-card-in"
+              style={{ animationDelay: `${index * 30}ms` }}
+            >
+              <span className="quick-link-icon">
+                <Icon name={link.icon} size={19} />
+              </span>
+              <span>
+                <div className="quick-link-title">{link.title}</div>
+                <p className="quick-link-desc">{link.description}</p>
+              </span>
+              <span className="quick-link-arrow" aria-hidden="true">
+                <Icon name="chevron-right" size={16} />
+              </span>
+            </Link>
+          ))}
+        </div>
       )}
     </div>
   );

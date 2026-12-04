@@ -55,6 +55,17 @@ export class AppointmentsService {
     });
   }
 
+  /** Citas agendadas para el día actual (indicador agregado del panel). */
+  async countToday() {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+    return this.prisma.appointment.count({
+      where: { startsAt: { gte: start, lte: end } },
+    });
+  }
+
   async cancel(id: string, actorUserId: string) {
     const appointment = await this.getOrFail(id);
     const updated = await this.prisma.appointment.update({

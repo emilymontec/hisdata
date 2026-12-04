@@ -12,6 +12,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
 import { ClinicalRecordModule } from './modules/clinical-record/clinical-record.module';
@@ -47,6 +48,7 @@ import { EmergencyModule } from './modules/emergency/emergency.module';
     AuthModule,
     UsersModule,
     PatientsModule,
+    DashboardModule,
 
     // Flujo asistencial
     AppointmentsModule,
