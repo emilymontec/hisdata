@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { RequestMethod, ValidationPipe } from '@nestjs/common';
+import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -35,20 +35,27 @@ function resolveCorsOrigins(): string[] {
 }
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
 
   app.use(helmet());
 
   const allowedOrigins = resolveCorsOrigins();
   app.enableCors({
+    // La API se autentica con tokens Bearer (no usa cookies), así que CORS no actúa como
+    // barrera de seguridad: solo indica al navegador si puede leer la respuesta. Aquí se
+    // refleja el origen solicitado en vez de rechazarlo, porque al usar una lista estática
+    // un preflight (OPTIONS) de un origen no listado no recibía respuesta y Nest lo resolvía
+    // como "404 Cannot OPTIONS ...": el frontend lo interpretaba como "el servidor no responde".
     origin: (origin, callback) => {
-      // Sin cabecera Origin (curl, health checks, llamadas servidor a servidor) → permitir.
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      // En desarrollo se permite cualquier origen (incluye 127.0.0.1 y la URL de red de Vite)
-      // para que el navegador nunca quede bloqueado por una URL distinta a la configurada.
-      if (process.env.NODE_ENV !== 'production') return callback(null, true);
-      return callback(null, false);
+      if (origin && !allowedOrigins.includes(origin)) {
+        logger.warn(
+          `Origen CORS no listado (${origin}). Se permite la petición; revisa ` +
+            'CORS_ORIGIN/APP_PUBLIC_URL si no lo esperabas.',
+        );
+      }
+      // true = reflejar el origen solicitado (funciona también para peticiones sin Origin).
+      return callback(null, true);
     },
     credentials: true,
   });

@@ -18,15 +18,12 @@ services:
         sync: false
       - key: DIRECT_URL
         sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USER
+      # Correo transaccional en producción: Web App de Google Apps Script (HTTPS/443), porque
+      # Render (plan Free) bloquea los puertos SMTP salientes. Pega la URL /exec y el token
+      # en el panel de Render (Environment). MAIL_FROM_EMAIL es opcional (Reply-To).
+      - key: APPS_SCRIPT_WEBAPP_URL
         sync: false
-      - key: SMTP_PASS
-        sync: false
-      - key: MAIL_FROM_EMAIL
+      - key: APPS_SCRIPT_TOKEN
         sync: false
       - key: MAIL_FROM_NAME
         value: HISDATA

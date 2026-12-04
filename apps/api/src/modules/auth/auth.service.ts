@@ -283,8 +283,8 @@ export class AuthService {
     });
 
     // Se mantiene la respuesta genérica exista o no el usuario, pero el fallo de entrega
-    // queda auditado para que operaciones detecte credenciales SMTP inválidas o un servidor
-    // de correo no configurado.
+    // queda auditado para que operaciones detecte credenciales de correo inválidas o un
+    // proveedor de correo no configurado.
     if (!delivery.delivered) {
       await this.auditService.record({
         actorUserId: user.id,
@@ -296,7 +296,7 @@ export class AuthService {
       });
     }
 
-    // Además del envío real por SMTP, se devuelve el token aquí mismo SOLO en entornos no
+    // Además del envío real por correo, se devuelve el token aquí mismo SOLO en entornos no
     // productivos, para poder probar el flujo completo sin depender de una bandeja de correo real.
     if (this.configService.get('NODE_ENV') !== 'production') {
       return { debugToken: rawToken };
