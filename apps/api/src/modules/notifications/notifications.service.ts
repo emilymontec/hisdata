@@ -27,10 +27,10 @@ export class NotificationsService {
       },
     });
 
-    // El canal EMAIL envía realmente por el proveedor de correo configurado (Apps Script,
-    // Mailgun o SMTP; ver common/mail/mail.service.ts). Si el destinatario no tiene correo
-    // registrado, o el correo no está configurado, el envío se omite de forma segura (el
-    // registro IN_APP de la notificación ya quedó guardado).
+    // El canal EMAIL envía realmente por el proveedor de correo configurado (Mailjet o SMTP;
+    // ver common/mail/mail.service.ts). Si el destinatario no tiene correo registrado, o el
+    // correo no está configurado, el envío se omite de forma segura (el registro IN_APP de la
+    // notificación ya quedó guardado).
     if (notification.channel === 'EMAIL') {
       const recipientEmail = dto.recipientUserId
         ? (await this.prisma.user.findUnique({ where: { id: dto.recipientUserId } }))?.email

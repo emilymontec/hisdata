@@ -18,12 +18,14 @@ services:
         sync: false
       - key: DIRECT_URL
         sync: false
-      # Correo transaccional en producción: Web App de Google Apps Script (HTTPS/443), porque
-      # Render (plan Free) bloquea los puertos SMTP salientes. Pega la URL /exec y el token
-      # en el panel de Render (Environment). MAIL_FROM_EMAIL es opcional (Reply-To).
-      - key: APPS_SCRIPT_WEBAPP_URL
+      # Correo transaccional en producción: API HTTP de Mailjet (HTTPS/443), porque Render
+      # (plan Free) bloquea los puertos SMTP salientes. Define las claves en el panel de
+      # Render (Environment). MAIL_FROM_EMAIL debe ser un remitente verificado en Mailjet.
+      - key: MAILJET_API_KEY
         sync: false
-      - key: APPS_SCRIPT_TOKEN
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
         sync: false
       - key: MAIL_FROM_NAME
         value: HISDATA

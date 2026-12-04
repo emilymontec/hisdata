@@ -25,29 +25,16 @@ export interface MailDeliveryResult {
 }
 
 /** Transporte de envío activo. */
-type MailTransport = 'apps-script' | 'mailgun' | 'smtp' | 'none';
+type MailTransport = 'mailjet' | 'smtp' | 'none';
 
-interface MailgunConfig {
+interface MailjetConfig {
   apiKey: string;
-  domain: string;
+  secretKey: string;
   apiUrl: string;
 }
 
-interface AppsScriptConfig {
-  /** URL del Web App desplegado (termina en /exec). */
-  url: string;
-  /** Token compartido que valida el propio script antes de enviar. */
-  token: string;
-}
-
-/** Límite de espera de la API HTTP de Mailgun para no colgar la petición del usuario. */
-const MAILGUN_TIMEOUT_MS = 15_000;
-
-/**
- * El Web App de Apps Script puede tardar (arranque en frío + redirección a
- * script.googleusercontent.com), por eso el margen es algo mayor que en Mailgun.
- */
-const APPS_SCRIPT_TIMEOUT_MS = 20_000;
+/** Límite de espera de la API HTTP de Mailjet para no colgar la petición del usuario. */
+const MAILJET_TIMEOUT_MS = 15_000;
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -92,27 +79,22 @@ function formatAddress(email: string, name?: string): string {
  *  - Creación de usuario con contraseña temporal (users.service.ts)
  *  - Canal EMAIL del módulo de notificaciones (notifications.service.ts)
  *
- * Se admiten tres transportes y el servicio elige uno automáticamente por prioridad:
+ * Se admiten dos transportes y el servicio elige uno automáticamente por prioridad:
  *
- *  1. Google Apps Script (HTTP sobre HTTPS/443) — recomendado en producción. Render (plan
+ *  1. Mailjet (API HTTP v3.1 sobre HTTPS/443) — recomendado en producción. Render (plan
  *     Free) bloquea las conexiones SMTP salientes (puertos 25/465/587), por lo que el envío
- *     por SMTP termina en "Connection timeout" y el correo nunca sale. Un Web App de Apps
- *     Script publicado con "Cualquiera" expone un endpoint HTTPS que envía desde la cuenta
- *     de Google que actúa como propietario del script (sin necesidad de dominio propio y sin
- *     guardar contraseñas: se autentica con un token compartido). Variables:
- *     APPS_SCRIPT_WEBAPP_URL, APPS_SCRIPT_TOKEN, MAIL_FROM_NAME, MAIL_FROM_EMAIL (opcional,
- *     como Reply-To).
+ *     por SMTP termina en "Connection timeout" y el correo nunca sale. La API de Mailjet usa
+ *     HTTPS y sí funciona. Variables: MAILJET_API_KEY, MAILJET_SECRET_KEY, MAIL_FROM_EMAIL
+ *     (debe ser un remitente verificado en Mailjet), MAIL_FROM_NAME, MAILJET_API_URL
+ *     (opcional).
  *
- *  2. Mailgun (API HTTP sobre HTTPS/443) — alternativa también válida en producción.
- *     Variables: MAILGUN_API_KEY, MAILGUN_DOMAIN, MAILGUN_API_URL (opcional).
- *
- *  3. SMTP (nodemailer) — alternativa para desarrollo local, donde no hay bloqueo de
+ *  2. SMTP (nodemailer) — alternativa para desarrollo local, donde no hay bloqueo de
  *     puertos. Variables: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS.
  *
- * Si hay más de uno configurado se usa el de mayor prioridad (Apps Script > Mailgun > SMTP).
- * Si no hay ninguno, el servicio queda deshabilitado: cada envío se omite con un aviso y la
- * petición del usuario sigue funcionando (el correo no es un requisito para crear un usuario
- * o registrar una notificación).
+ * Si hay más de uno configurado se usa el de mayor prioridad (Mailjet > SMTP). Si no hay
+ * ninguno, el servicio queda deshabilitado: cada envío se omite con un aviso y la petición
+ * del usuario sigue funcionando (el correo no es un requisito para crear un usuario o
+ * registrar una notificación).
  */
 @Injectable()
 export class MailService {
@@ -122,28 +104,21 @@ export class MailService {
   private readonly fromEmail?: string;
   private readonly fromName: string;
 
-  private readonly appsScript: AppsScriptConfig | null;
-  private readonly mailgun: MailgunConfig | null;
+  private readonly mailjet: MailjetConfig | null;
   private readonly smtpTransporter: Transporter | null;
 
   constructor(private readonly configService: ConfigService) {
     this.fromName = this.configService.get<string>('MAIL_FROM_NAME') ?? 'HISDATA';
 
-    // --- Google Apps Script (Web App) ---
-    const appsScriptUrl = this.configService.get<string>('APPS_SCRIPT_WEBAPP_URL')?.trim();
-    const appsScriptToken = this.configService.get<string>('APPS_SCRIPT_TOKEN')?.trim();
-    this.appsScript =
-      appsScriptUrl && appsScriptToken ? { url: appsScriptUrl, token: appsScriptToken } : null;
-
-    // --- Mailgun (HTTP API) ---
-    const mailgunApiKey = this.configService.get<string>('MAILGUN_API_KEY')?.trim();
-    const mailgunDomain = this.configService.get<string>('MAILGUN_DOMAIN')?.trim();
-    const mailgunApiUrl = (
-      this.configService.get<string>('MAILGUN_API_URL') ?? 'https://api.mailgun.net'
+    // --- Mailjet (HTTP API) ---
+    const mailjetApiKey = this.configService.get<string>('MAILJET_API_KEY')?.trim();
+    const mailjetSecretKey = this.configService.get<string>('MAILJET_SECRET_KEY')?.trim();
+    const mailjetApiUrl = (
+      this.configService.get<string>('MAILJET_API_URL') ?? 'https://api.mailjet.com'
     ).replace(/\/+$/, '');
-    this.mailgun =
-      mailgunApiKey && mailgunDomain
-        ? { apiKey: mailgunApiKey, domain: mailgunDomain, apiUrl: mailgunApiUrl }
+    this.mailjet =
+      mailjetApiKey && mailjetSecretKey
+        ? { apiKey: mailjetApiKey, secretKey: mailjetSecretKey, apiUrl: mailjetApiUrl }
         : null;
 
     // --- SMTP (nodemailer) ---
@@ -166,21 +141,12 @@ export class MailService {
           })
         : null;
 
-    this.transport = this.appsScript
-      ? 'apps-script'
-      : this.mailgun
-        ? 'mailgun'
-        : this.smtpTransporter
-          ? 'smtp'
-          : 'none';
+    this.transport = this.mailjet ? 'mailjet' : this.smtpTransporter ? 'smtp' : 'none';
 
-    // Remitente: el configurado, o el postmaster del dominio de Mailgun, o el usuario SMTP.
-    // Con Apps Script el remitente real lo decide la cuenta de Google del script; aquí solo
-    // se usa como dirección de respuesta (Reply-To) si está definida.
-    const configuredFrom = this.configService.get<string>('MAIL_FROM_EMAIL')?.trim();
+    // Remitente: el configurado o, en su defecto, el usuario SMTP. Con Mailjet es
+    // obligatorio (debe ser un remitente verificado en el panel de Mailjet).
     this.fromEmail =
-      configuredFrom ||
-      (this.mailgun ? `postmaster@${this.mailgun.domain}` : smtpUser ?? undefined);
+      this.configService.get<string>('MAIL_FROM_EMAIL')?.trim() || smtpUser || undefined;
 
     this.logConfiguration();
   }
@@ -188,17 +154,9 @@ export class MailService {
   private logConfiguration(): void {
     if (this.transport === 'none') {
       this.logger.warn(
-        'Correo no configurado (faltan APPS_SCRIPT_WEBAPP_URL/APPS_SCRIPT_TOKEN, ' +
-          'MAILGUN_API_KEY/MAILGUN_DOMAIN y SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos ' +
-          'transaccionales no se enviarán; se registrará un aviso por cada intento.',
-      );
-      return;
-    }
-
-    if (this.transport === 'apps-script') {
-      this.logger.log(
-        'Correo configurado vía Google Apps Script (Web App) — remitente: ' +
-          `${this.fromEmail ?? 'cuenta de Google propietaria del script'}.`,
+        'Correo no configurado (faltan MAILJET_API_KEY/MAILJET_SECRET_KEY y ' +
+          'SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos transaccionales no se enviarán; ' +
+          'se registrará un aviso por cada intento.',
       );
       return;
     }
@@ -210,10 +168,9 @@ export class MailService {
       return;
     }
 
-    if (this.transport === 'mailgun' && this.mailgun) {
+    if (this.transport === 'mailjet' && this.mailjet) {
       this.logger.log(
-        `Correo configurado vía Mailgun (${this.mailgun.apiUrl}, dominio ` +
-          `${this.mailgun.domain}) — remitente: ${this.fromEmail}.`,
+        `Correo configurado vía Mailjet (${this.mailjet.apiUrl}) — remitente: ${this.fromEmail}.`,
       );
       return;
     }
@@ -222,7 +179,7 @@ export class MailService {
 
     // Comprobación de conectividad no bloqueante para dejar constancia de si las credenciales
     // SMTP funcionan. En producción los puertos SMTP suelen estar bloqueados: por eso se
-    // recomienda Apps Script o Mailgun, que usan HTTPS.
+    // recomienda Mailjet, que usa HTTPS.
     void this.smtpTransporter
       ?.verify()
       .then(() => this.logger.log('Conexión SMTP verificada correctamente.'))
@@ -231,9 +188,9 @@ export class MailService {
       );
   }
 
-  /** true cuando hay un transporte configurado. */
+  /** true cuando hay un transporte y un remitente configurados. */
   isConfigured(): boolean {
-    return this.transport !== 'none';
+    return this.transport !== 'none' && Boolean(this.fromEmail);
   }
 
   async send(input: SendMailInput): Promise<MailDeliveryResult> {
@@ -250,14 +207,9 @@ export class MailService {
       };
     }
 
-    switch (this.transport) {
-      case 'apps-script':
-        return this.sendViaAppsScript(input);
-      case 'mailgun':
-        return this.sendViaMailgun(input);
-      default:
-        return this.sendViaSmtp(input);
-    }
+    return this.transport === 'mailjet'
+      ? this.sendViaMailjet(input)
+      : this.sendViaSmtp(input);
   }
 
   private buildMessage(input: SendMailInput): {
@@ -268,7 +220,7 @@ export class MailService {
     html: string;
   } {
     return {
-      from: this.fromEmail ? formatAddress(this.fromEmail, this.fromName) : this.fromName,
+      from: formatAddress(this.fromEmail as string, this.fromName),
       to: formatAddress(input.to, input.toName),
       subject: input.subject,
       text: input.textPart,
@@ -277,56 +229,59 @@ export class MailService {
   }
 
   /**
-   * Envío a través del Web App de Google Apps Script. El script recibe el token junto al
-   * mensaje y llama a MailApp.sendEmail() desde la cuenta de Google propietaria. La respuesta
-   * viene como JSON `{ ok: true }` o `{ ok: false, error: "..." }`.
-   *
-   * Nota: Apps Script responde con una redirección (302) hacia script.googleusercontent.com;
-   * `fetch` la sigue automáticamente, así que aquí solo se lee la respuesta final.
+   * Envío a través de la API HTTP v3.1 de Mailjet (HTTPS/443). Autenticación Basic con
+   * "API Key : Secret Key". La respuesta es `{ Messages: [...] }` y hay que revisar el
+   * estado de cada mensaje: Mailjet puede devolver HTTP 200 con Status "error".
    */
-  private async sendViaAppsScript(input: SendMailInput): Promise<MailDeliveryResult> {
-    const config = this.appsScript as AppsScriptConfig;
+  private async sendViaMailjet(input: SendMailInput): Promise<MailDeliveryResult> {
+    const mailjet = this.mailjet as MailjetConfig;
     const message = this.buildMessage(input);
 
     const payload = {
-      token: config.token,
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-      html: message.html,
-      fromName: this.fromName,
-      replyTo: this.fromEmail ?? null,
+      Messages: [
+        {
+          From: { Email: this.fromEmail as string, Name: this.fromName },
+          To: [input.toName ? { Email: input.to, Name: input.toName } : { Email: input.to }],
+          Subject: message.subject,
+          TextPart: message.text,
+          HTMLPart: message.html,
+        },
+      ],
     };
 
     // AbortController manual (en lugar de AbortSignal.timeout) para garantizar el timeout
     // en cualquier versión de Node soportada.
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), APPS_SCRIPT_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), MAILJET_TIMEOUT_MS);
 
     try {
-      const response = await fetch(config.url, {
+      const response = await fetch(`${mailjet.apiUrl}/v3.1/send`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Basic ${Buffer.from(
+            `${mailjet.apiKey}:${mailjet.secretKey}`,
+          ).toString('base64')}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
 
       const raw = await response.text();
+      const parsed = this.parseMailjetResponse(raw);
 
       if (!response.ok) {
-        const error =
-          this.parseAppsScriptResponse(raw).error ?? `Apps Script respondió ${response.status}`;
+        const error = parsed.error ?? `Mailjet respondió ${response.status}`;
         this.logger.error(
-          `Fallo al enviar correo vía Apps Script (asunto: "${input.subject}"): ${error}.`,
+          `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${error}.`,
         );
         return { delivered: false, skipped: false, statusCode: response.status, error };
       }
 
-      const parsed = this.parseAppsScriptResponse(raw);
       if (!parsed.ok) {
-        const error = parsed.error ?? 'El Web App no confirmó el envío.';
+        const error = parsed.error ?? 'Mailjet no confirmó el envío.';
         this.logger.error(
-          `Fallo al enviar correo vía Apps Script (asunto: "${input.subject}"): ${error}.`,
+          `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${error}.`,
         );
         return { delivered: false, skipped: false, statusCode: response.status, error };
       }
@@ -337,9 +292,9 @@ export class MailService {
       // correo; se registra el mensaje técnico (sin datos sensibles) para diagnósticos.
       const message = describeError(error);
       this.logger.error(
-        `Fallo al enviar correo vía Apps Script (asunto: "${input.subject}"): ${message}. ` +
-          'Revisa APPS_SCRIPT_WEBAPP_URL/APPS_SCRIPT_TOKEN y que el Web App esté desplegado ' +
-          'como "Cualquiera".',
+        `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${message}. ` +
+          'Revisa MAILJET_API_KEY/MAILJET_SECRET_KEY y que MAIL_FROM_EMAIL sea un ' +
+          'remitente verificado en Mailjet.',
       );
       return { delivered: false, skipped: false, error: message };
     } finally {
@@ -348,91 +303,31 @@ export class MailService {
   }
 
   /**
-   * El Web App devuelve JSON `{ ok: true }` o `{ ok: false, error: "..." }`. Si la respuesta
-   * no es JSON (p. ej., la página HTML de inicio de sesión de Google), se considera fallo:
-   * normalmente indica que el despliegue no tiene acceso "Cualquiera" o la URL es incorrecta.
+   * Mailjet responde `{ Messages: [{ Status: "success" | "error", Errors: [...] }] }`.
+   * Se considera éxito solo si el primer mensaje trae Status "success".
    */
-  private parseAppsScriptResponse(raw: string): { ok: boolean; error?: string } {
-    if (!raw) return { ok: false, error: 'Respuesta vacía del Web App de Apps Script.' };
+  private parseMailjetResponse(raw: string): { ok: boolean; error?: string } {
+    if (!raw) return { ok: false, error: 'Respuesta vacía de Mailjet.' };
     try {
-      const parsed = JSON.parse(raw) as { ok?: boolean; error?: string; message?: string };
-      if (parsed.ok === true) return { ok: true };
+      const parsed = JSON.parse(raw) as {
+        Messages?: Array<{
+          Status?: string;
+          Errors?: Array<{ ErrorMessage?: string; ErrorCode?: string }>;
+        }>;
+      };
+      const first = parsed.Messages?.[0];
+      if (first?.Status === 'success') return { ok: true };
+
+      const errors = (first?.Errors ?? [])
+        .map((item) => item.ErrorMessage ?? item.ErrorCode)
+        .filter((value): value is string => Boolean(value));
+
       return {
         ok: false,
-        error: parsed.error ?? parsed.message ?? 'El Web App no confirmó el envío.',
+        error: errors.length > 0 ? errors.join(' | ') : (first?.Status ?? raw),
       };
     } catch {
-      return {
-        ok: false,
-        error: `Respuesta no reconocida del Web App (¿acceso distinto de "Cualquiera"?): ${raw.slice(
-          0,
-          300,
-        )}`,
-      };
-    }
-  }
-
-  private async sendViaMailgun(input: SendMailInput): Promise<MailDeliveryResult> {
-    const mailgun = this.mailgun as MailgunConfig;
-    const message = this.buildMessage(input);
-
-    const body = new URLSearchParams({
-      from: message.from,
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-      html: message.html,
-    });
-
-    // AbortController manual (en lugar de AbortSignal.timeout) para garantizar el timeout
-    // en cualquier versión de Node soportada.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), MAILGUN_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(`${mailgun.apiUrl}/v3/${mailgun.domain}/messages`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${Buffer.from(`api:${mailgun.apiKey}`).toString('base64')}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: body.toString(),
-        signal: controller.signal,
-      });
-
-      const raw = await response.text();
-
-      if (!response.ok) {
-        const error = this.extractMailgunError(raw) ?? `Mailgun respondió ${response.status}`;
-        this.logger.error(
-          `Fallo al enviar correo vía Mailgun (asunto: "${input.subject}"): ${error}.`,
-        );
-        return { delivered: false, skipped: false, statusCode: response.status, error };
-      }
-
-      return { delivered: true, skipped: false, statusCode: response.status };
-    } catch (error) {
-      // Nunca se deja caer la petición original del usuario por un fallo del servidor de
-      // correo; se registra el mensaje técnico (sin datos sensibles) para diagnósticos.
-      const message = describeError(error);
-      this.logger.error(
-        `Fallo al enviar correo vía Mailgun (asunto: "${input.subject}"): ${message}. ` +
-          'Revisa MAILGUN_API_KEY/MAILGUN_DOMAIN y que el dominio esté activo y autorizado.',
-      );
-      return { delivered: false, skipped: false, error: message };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /** Mailgun devuelve JSON `{ message: "..." }` en los errores; si no, se usa el texto crudo. */
-  private extractMailgunError(raw: string): string | null {
-    if (!raw) return null;
-    try {
-      const parsed = JSON.parse(raw) as { message?: string };
-      return parsed.message ?? raw;
-    } catch {
-      return raw;
+      return { ok: false, error: `Respuesta no reconocida de Mailjet: ${raw.slice(0, 300)}` };
     }
   }
 

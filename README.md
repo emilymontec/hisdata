@@ -104,19 +104,14 @@ DIRECT_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?sche
 JWT_ACCESS_SECRET=generate-a-long-random-value
 APP_PUBLIC_URL=http://localhost:5173
 
-# Transactional email (optional in dev). Three transports are supported; the service picks one by priority:
-#  - Google Apps Script (Web App over HTTPS/443) — recommended for production
-#  - Mailgun (HTTP API over HTTPS/443) — alternative for production
+# Transactional email (optional in dev). Two transports are supported; the service picks one by priority:
+#  - Mailjet (HTTP API v3.1 over HTTPS/443) — recommended for production
 #  - SMTP (nodemailer) — alternative for local development
-# APPS_SCRIPT_WEBAPP_URL=https://script.google.com/macros/s/AKfycb.../exec
-# APPS_SCRIPT_TOKEN=un-secreto-largo-y-aleatorio
+# MAILJET_API_KEY=your-mailjet-api-key
+# MAILJET_SECRET_KEY=your-mailjet-secret-key
+# MAILJET_API_URL=https://api.mailjet.com
 MAIL_FROM_EMAIL=notificaciones@tu-dominio.com
 MAIL_FROM_NAME=HISDATA
-
-# Mailgun (production alternative):
-# MAILGUN_API_KEY=your-private-api-key
-# MAILGUN_DOMAIN=your-domain.mailgun.org
-# MAILGUN_API_URL=https://api.mailgun.net
 
 # SMTP (development only):
 # SMTP_HOST=smtp.gmail.com
@@ -125,9 +120,9 @@ MAIL_FROM_NAME=HISDATA
 # SMTP_PASS=
 ```
 
-The service picks the transport by priority: **Apps Script** (`APPS_SCRIPT_WEBAPP_URL` + `APPS_SCRIPT_TOKEN`) → **Mailgun** (`MAILGUN_API_KEY` + `MAILGUN_DOMAIN`) → **SMTP**. Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. For Gmail SMTP, use `smtp.gmail.com` on port `465` with an **App Password** (requires 2-step verification).
+The service picks the transport by priority: **Mailjet** (`MAILJET_API_KEY` + `MAILJET_SECRET_KEY`) → **SMTP**. Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. For Gmail SMTP, use `smtp.gmail.com` on port `465` with an **App Password** (requires 2-step verification).
 
-Render's Free plan blocks outbound SMTP (ports 25/465/587), so production must send over HTTPS. The recommended path (no custom domain required) is a **Google Apps Script Web App**: deploy [scripts/google-apps-script-mail.gs](scripts/google-apps-script-mail.gs) (steps in its header) and set `APPS_SCRIPT_WEBAPP_URL` (the `/exec` URL) and `APPS_SCRIPT_TOKEN` (the same secret stored in the script's Script Properties). The email is sent from the Google account that owns the script, so `MAIL_FROM_EMAIL` is only used as **Reply-To** (optional). A personal Gmail account has a quota of ~100 recipients/day (Workspace ~1500). With Mailgun, sandbox domains only deliver to the **Authorized Recipients** configured in the dashboard; verify a custom domain for real delivery.
+Render's Free plan blocks outbound SMTP (ports 25/465/587), so production must send over HTTPS. Mailjet provides that HTTP API: get your keys at [app.mailjet.com/account/apikeys](https://app.mailjet.com/account/apikeys) and verify the sender address you set as `MAIL_FROM_EMAIL` at [app.mailjet.com/account/sender](https://app.mailjet.com/account/sender) — Mailjet refuses to send from an unverified sender. Free tier: ~200 emails/day.
 
 To use Supabase instead of local PostgreSQL, set `DATABASE_URL` to the project's Transaction pooler URI (port `6543`, with `pgbouncer=true`) and `DIRECT_URL` to its Direct URI. If direct connections are unavailable in your network, use the Session pooler URI (port `5432`) for `DIRECT_URL`. Keep both URLs in the backend environment only; do not commit them or expose them to the frontend. See [docs/despliegue/entornos-y-configuracion.md](docs/despliegue/entornos-y-configuracion.md#conectar-con-supabase) for details.
 
