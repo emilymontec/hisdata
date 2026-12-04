@@ -1,7 +1,11 @@
 import 'reflect-metadata';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -36,7 +40,7 @@ function resolveCorsOrigins(): string[] {
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.use(helmet());
 
@@ -60,30 +64,15 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Guardarraíl de configuración: APP_PUBLIC_URL debe apuntar al FRONTEND (sitio estático),
-  // porque con él se construyen los enlaces de los correos (recuperación de contraseña,
-  // bienvenida). Si por error apunta a esta misma API, los enlaces abrirán un 404 en JSON en
-  // vez de la vista. Render expone la URL pública de este servicio en RENDER_EXTERNAL_URL, así
-  // que compararlas detecta el error sin intervención manual.
+  // Diagnóstico de configuración: APP_PUBLIC_URL es la URL del frontend que se usa para
+  // construir los enlaces de los correos (recuperación de contraseña, bienvenida). Si falta en
+  // producción, esos enlaces apuntarán a localhost y no servirán.
   const appPublicUrl = process.env.APP_PUBLIC_URL ? normalizeOrigin(process.env.APP_PUBLIC_URL) : '';
-  const renderExternalUrl = process.env.RENDER_EXTERNAL_URL
-    ? normalizeOrigin(process.env.RENDER_EXTERNAL_URL)
-    : '';
-
   if (appPublicUrl) {
     logger.log(`APP_PUBLIC_URL (enlaces de correo) = ${appPublicUrl}`);
   } else if (process.env.NODE_ENV === 'production') {
     logger.warn(
-      'APP_PUBLIC_URL no está definida: los enlaces de los correos usarán ' +
-        'http://localhost:5173 y no funcionarán en producción.',
-    );
-  }
-
-  if (appPublicUrl && renderExternalUrl && appPublicUrl === renderExternalUrl) {
-    logger.error(
-      'APP_PUBLIC_URL apunta a esta misma API, así que los enlaces de los correos ' +
-        `(p. ej. /recuperar-contrasena) devolverán JSON 404. Debe ser la URL del frontend ` +
-        `(p. ej. https://hisdata-web.onrender.com), no ${renderExternalUrl}.`,
+      'APP_PUBLIC_URL no está definida: los enlaces de los correos usarán http://localhost:5173.',
     );
   }
 
@@ -112,6 +101,27 @@ async function bootstrap() {
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document);
+  }
+
+  // Sirve el frontend (SPA) compilado desde la misma API. Así un enlace como
+  // https://hisdata-api.onrender.com/recuperar-contrasena?token=... abre la interfaz (React
+  // Router resuelve la ruta) en lugar de devolver un 404 en JSON. Las rutas /api/* y la raíz
+  // "/" siguen siendo atendidas por la API.
+  const webDistDir = process.env.WEB_DIST_DIR ?? join(__dirname, '..', '..', 'web', 'dist');
+  if (existsSync(join(webDistDir, 'index.html'))) {
+    app.useStaticAssets(webDistDir, { index: false });
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.method !== 'GET' || req.path === '/' || req.path.startsWith('/api')) {
+        return next();
+      }
+      res.sendFile(join(webDistDir, 'index.html'));
+    });
+    logger.log(`Frontend (SPA) servido desde ${webDistDir}`);
+  } else {
+    logger.warn(
+      `No se encontró el frontend compilado en ${webDistDir}; solo se atenderá la API. ` +
+        'Ejecuta "npm run build:web" o define la variable WEB_DIST_DIR.',
+    );
   }
 
   const port = Number(process.env.PORT ?? 3000);
