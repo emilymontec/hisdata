@@ -60,6 +60,33 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // Guardarraíl de configuración: APP_PUBLIC_URL debe apuntar al FRONTEND (sitio estático),
+  // porque con él se construyen los enlaces de los correos (recuperación de contraseña,
+  // bienvenida). Si por error apunta a esta misma API, los enlaces abrirán un 404 en JSON en
+  // vez de la vista. Render expone la URL pública de este servicio en RENDER_EXTERNAL_URL, así
+  // que compararlas detecta el error sin intervención manual.
+  const appPublicUrl = process.env.APP_PUBLIC_URL ? normalizeOrigin(process.env.APP_PUBLIC_URL) : '';
+  const renderExternalUrl = process.env.RENDER_EXTERNAL_URL
+    ? normalizeOrigin(process.env.RENDER_EXTERNAL_URL)
+    : '';
+
+  if (appPublicUrl) {
+    logger.log(`APP_PUBLIC_URL (enlaces de correo) = ${appPublicUrl}`);
+  } else if (process.env.NODE_ENV === 'production') {
+    logger.warn(
+      'APP_PUBLIC_URL no está definida: los enlaces de los correos usarán ' +
+        'http://localhost:5173 y no funcionarán en producción.',
+    );
+  }
+
+  if (appPublicUrl && renderExternalUrl && appPublicUrl === renderExternalUrl) {
+    logger.error(
+      'APP_PUBLIC_URL apunta a esta misma API, así que los enlaces de los correos ' +
+        `(p. ej. /recuperar-contrasena) devolverán JSON 404. Debe ser la URL del frontend ` +
+        `(p. ej. https://hisdata-web.onrender.com), no ${renderExternalUrl}.`,
+    );
+  }
+
   // Validación estricta en servidor: rechaza propiedades no declaradas en los DTO
   // y transforma tipos automáticamente (regla de seguridad: nunca confiar solo en el frontend).
   app.useGlobalPipes(

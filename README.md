@@ -8,9 +8,9 @@
 
 <sub> Created by: </sub>
 <p align="center">
-  <a href="https://github.com/jemcu">Gemima Cerpa</a>
-  <a href="https://github.com/">Miguel Centeno</a>
-  <a href="https://github.com/jailisita">Jailiss Gómez</a>
+  <a href="https://github.com/jemcu">Gemima Cerpa</a> ·
+  <a href="https://github.com/">Miguel Centeno</a> ·
+  <a href="https://github.com/jailisita">Jailiss Gómez</a> ·
   <a href="https://github.com/emilymontec">Emily Monterrosa</a>
 </p>
 
