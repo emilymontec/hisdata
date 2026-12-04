@@ -36,11 +36,26 @@ export class NotificationsService {
         : (await this.prisma.patient.findUnique({ where: { id: dto.recipientPatientId } }))?.email;
 
       if (recipientEmail) {
-        await this.mailService.send({
+        const delivery = await this.mailService.send({
           to: recipientEmail,
           subject: dto.title,
           textPart: dto.body,
         });
+
+        // La notificación ya quedó guardada aunque el correo falle; se deja constancia
+        // para poder detectar el fallo de entrega del canal EMAIL.
+        if (!delivery.delivered) {
+          await this.auditService.record({
+            actorUserId,
+            action: 'NOTIFICATION_EMAIL_FAILED',
+            entityType: 'Notification',
+            entityId: notification.id,
+            metadata: {
+              reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
+              error: delivery.error ?? null,
+            },
+          });
+        }
       }
     }
 

@@ -43,7 +43,7 @@ export class UsersService {
       entityId: user.id,
     });
 
-    await this.mailService.send({
+    const delivery = await this.mailService.send({
       to: user.email,
       toName: user.firstName,
       subject: 'Tu cuenta en HISDATA fue creada',
@@ -54,6 +54,21 @@ export class UsersService {
         `Contraseña temporal: ${dto.temporaryPassword}\n\n` +
         'Deberás cambiarla la primera vez que ingreses.',
     });
+
+    // El usuario ya quedó creado aunque el correo falle; se deja constancia para que
+    // operaciones detecte que la contraseña temporal no llegó al destinatario.
+    if (!delivery.delivered) {
+      await this.auditService.record({
+        actorUserId,
+        action: 'USER_WELCOME_EMAIL_FAILED',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: {
+          reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
+          error: delivery.error ?? null,
+        },
+      });
+    }
 
     return this.sanitize(user);
   }

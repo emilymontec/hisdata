@@ -182,7 +182,7 @@ export class AuthService {
         action: 'LOGIN_CHALLENGE_DELIVERY_FAILED',
         metadata: {
           reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
-          statusCode: delivery.statusCode ?? null,
+          error: delivery.error ?? null,
         },
       });
 
@@ -291,7 +291,7 @@ export class AuthService {
         action: 'PASSWORD_RESET_DELIVERY_FAILED',
         metadata: {
           reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
-          statusCode: delivery.statusCode ?? null,
+          error: delivery.error ?? null,
         },
       });
     }
