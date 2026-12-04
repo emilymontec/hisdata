@@ -10,6 +10,10 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes, randomInt, createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
+import {
+  loginVerificationEmail,
+  passwordResetEmail,
+} from '../../common/mail/mail.templates';
 import { AuditService } from '../audit/audit.service';
 import { LoginDto } from './dto/login.dto';
 import { VerifyLoginChallengeDto } from './dto/verify-login-challenge.dto';
@@ -161,15 +165,18 @@ export class AuthService {
       },
     });
 
+    const content = loginVerificationEmail({
+      firstName,
+      code,
+      expiresInMinutes: LOGIN_CHALLENGE_TTL_MINUTES,
+    });
+
     const delivery = await this.mailService.send({
       to: email,
       toName: firstName,
-      subject: 'Tu código de verificación de HISDATA',
-      textPart:
-        `Hola ${firstName},\n\n` +
-        `Tu código de verificación para ingresar a HISDATA es: ${code}\n` +
-        `Este código expira en ${LOGIN_CHALLENGE_TTL_MINUTES} minutos.\n\n` +
-        'Si no intentaste iniciar sesión, ignora este mensaje y contacta al administrador.',
+      subject: content.subject,
+      textPart: content.textPart,
+      htmlPart: content.htmlPart,
     });
 
     // En producción, un código que no pudo enviarse deja al usuario sin forma de completar
@@ -271,15 +278,18 @@ export class AuthService {
     const appUrl = this.configService.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5173';
     const resetLink = `${appUrl}/recuperar-contrasena?token=${rawToken}`;
 
+    const content = passwordResetEmail({
+      firstName: user.firstName,
+      resetLink,
+      expiresInMinutes: RESET_TOKEN_TTL_MINUTES,
+    });
+
     const delivery = await this.mailService.send({
       to: user.email,
       toName: user.firstName,
-      subject: 'Restablece tu contraseña de HISDATA',
-      textPart:
-        `Hola ${user.firstName},\n\n` +
-        `Recibimos una solicitud para restablecer tu contraseña. Usa este enlace (válido por ` +
-        `${RESET_TOKEN_TTL_MINUTES} minutos):\n${resetLink}\n\n` +
-        'Si no solicitaste este cambio, ignora este mensaje.',
+      subject: content.subject,
+      textPart: content.textPart,
+      htmlPart: content.htmlPart,
     });
 
     // Se mantiene la respuesta genérica exista o no el usuario, pero el fallo de entrega

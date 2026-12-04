@@ -23,16 +23,18 @@ export function ForgotPasswordPage() {
     setLoading(true);
     try {
       const result = await requestPasswordReset(email.trim());
-      setInfo(
-        'Si el correo está registrado, se enviará un enlace de recuperación. Revisa tu bandeja de entrada.',
-      );
-      // El envío real de correo está pendiente de un proveedor aprobado (ver
-      // docs/gestion/decisiones-pendientes.md). En entornos no productivos el backend
-      // devuelve el token aquí mismo para poder completar el flujo sin bandeja de correo.
+      // En entornos no productivos el backend devuelve el token aquí mismo para poder
+      // completar el flujo sin depender de una bandeja de correo real.
       if (result.debugToken) {
         setToken(result.debugToken);
+        setStep('confirmar');
+        return;
       }
-      setStep('confirmar');
+      // En producción el enlace de recuperación se abre directamente desde el correo, así
+      // que no se avanza de paso: el usuario debe entrar al enlace recibido.
+      setInfo(
+        'Si el correo está registrado, te enviamos un enlace de recuperación. Ábrelo desde tu bandeja para elegir tu nueva contraseña.',
+      );
     } catch (err) {
       setError(apiErrorMessage(err, 'No pudimos procesar la solicitud. Intenta de nuevo.'));
     } finally {
@@ -66,7 +68,7 @@ export function ForgotPasswordPage() {
       subtitle={
         step === 'solicitar'
           ? 'Ingresa tu correo institucional para iniciar la recuperación.'
-          : 'Ingresa el token recibido y tu nueva contraseña.'
+          : 'Elige tu nueva contraseña para tu cuenta de HISDATA.'
       }
       footnote={<Link to="/login">Volver a iniciar sesión</Link>}
     >
@@ -105,10 +107,6 @@ export function ForgotPasswordPage() {
       {step === 'confirmar' && (
         <form onSubmit={handleConfirm}>
           <div className="field">
-            <label htmlFor="token">Token de recuperación</label>
-            <input id="token" required value={token} onChange={(e) => setToken(e.target.value)} />
-          </div>
-          <div className="field">
             <label htmlFor="newPassword">Nueva contraseña</label>
             <input
               id="newPassword"
@@ -116,6 +114,7 @@ export function ForgotPasswordPage() {
               required
               minLength={10}
               autoComplete="new-password"
+              autoFocus
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />

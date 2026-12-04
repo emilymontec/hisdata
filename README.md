@@ -104,25 +104,19 @@ DIRECT_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?sche
 JWT_ACCESS_SECRET=generate-a-long-random-value
 APP_PUBLIC_URL=http://localhost:5173
 
-# Transactional email (optional in dev). Two transports are supported; the service picks one by priority:
-#  - Mailjet (HTTP API v3.1 over HTTPS/443) — recommended for production
-#  - SMTP (nodemailer) — alternative for local development
-# MAILJET_API_KEY=your-mailjet-api-key
-# MAILJET_SECRET_KEY=your-mailjet-secret-key
-# MAILJET_API_URL=https://api.mailjet.com
-MAIL_FROM_EMAIL=notificaciones@tu-dominio.com
+# Transactional email (optional in dev). Sends over SMTP using a Gmail account with an
+# "App Password" (16 characters, no spaces). MAIL_FROM_EMAIL must match SMTP_USER.
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=your-account@gmail.com
+SMTP_PASS=your-16-char-app-password
+MAIL_FROM_EMAIL=your-account@gmail.com
 MAIL_FROM_NAME=HISDATA
-
-# SMTP (development only):
-# SMTP_HOST=smtp.gmail.com
-# SMTP_PORT=465
-# SMTP_USER=
-# SMTP_PASS=
 ```
 
-The service picks the transport by priority: **Mailjet** (`MAILJET_API_KEY` + `MAILJET_SECRET_KEY`) → **SMTP**. Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. For Gmail SMTP, use `smtp.gmail.com` on port `465` with an **App Password** (requires 2-step verification).
+Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. For Gmail, enable 2-step verification and generate an **App Password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) — this is not your normal account password. The HTML for each message is built from the templates in [apps/api/src/common/mail/mail.templates.ts](apps/api/src/common/mail/mail.templates.ts), which follow the app's visual system.
 
-Render's Free plan blocks outbound SMTP (ports 25/465/587), so production must send over HTTPS. Mailjet provides that HTTP API: get your keys at [app.mailjet.com/account/apikeys](https://app.mailjet.com/account/apikeys) and verify the sender address you set as `MAIL_FROM_EMAIL` at [app.mailjet.com/account/sender](https://app.mailjet.com/account/sender) — Mailjet refuses to send from an unverified sender. Free tier: ~200 emails/day.
+Render's Free plan blocks outbound SMTP (ports 25/465/587), so email delivery can time out in production even though it works locally. When a send fails, the API does not break the request: it records `delivered: false` and audits the reason.
 
 To use Supabase instead of local PostgreSQL, set `DATABASE_URL` to the project's Transaction pooler URI (port `6543`, with `pgbouncer=true`) and `DIRECT_URL` to its Direct URI. If direct connections are unavailable in your network, use the Session pooler URI (port `5432`) for `DIRECT_URL`. Keep both URLs in the backend environment only; do not commit them or expose them to the frontend. See [docs/despliegue/entornos-y-configuracion.md](docs/despliegue/entornos-y-configuracion.md#conectar-con-supabase) for details.
 

@@ -1,9 +1,9 @@
 import { api } from './api';
 
 /**
- * El envío real de correo está pendiente de un proveedor aprobado (ver
- * docs/gestion/decisiones-pendientes.md). En entornos no productivos, el backend
- * devuelve `debugToken` para poder probar el flujo completo sin un canal de correo real.
+ * El backend envía por correo un enlace directo de recuperación (ver
+ * apps/api/src/common/mail/mail.templates.ts). En entornos no productivos también devuelve
+ * `debugToken` para poder probar el flujo completo sin un canal de correo real.
  */
 export async function requestPasswordReset(email: string): Promise<{ debugToken?: string }> {
   const { data } = await api.post('/auth/password-reset/request', { email });

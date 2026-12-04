@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
+import { welcomeEmail } from '../../common/mail/mail.templates';
 import { AuditService } from '../audit/audit.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
@@ -13,6 +15,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly mailService: MailService,
+    private readonly configService: ConfigService,
   ) {}
 
   async create(dto: CreateUserDto, actorUserId: string) {
@@ -43,16 +46,20 @@ export class UsersService {
       entityId: user.id,
     });
 
+    const appUrl = this.configService.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5173';
+    const content = welcomeEmail({
+      firstName: user.firstName,
+      email: user.email,
+      temporaryPassword: dto.temporaryPassword,
+      loginLink: `${appUrl}/login`,
+    });
+
     const delivery = await this.mailService.send({
       to: user.email,
       toName: user.firstName,
-      subject: 'Tu cuenta en HISDATA fue creada',
-      textPart:
-        `Hola ${user.firstName},\n\n` +
-        'Se creó una cuenta para ti en HISDATA.\n' +
-        `Correo: ${user.email}\n` +
-        `Contraseña temporal: ${dto.temporaryPassword}\n\n` +
-        'Deberás cambiarla la primera vez que ingreses.',
+      subject: content.subject,
+      textPart: content.textPart,
+      htmlPart: content.htmlPart,
     });
 
     // El usuario ya quedó creado aunque el correo falle; se deja constancia para que

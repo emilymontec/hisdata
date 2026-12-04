@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
+import { notificationEmail } from '../../common/mail/mail.templates';
 import { AuditService } from '../audit/audit.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 
@@ -27,20 +28,33 @@ export class NotificationsService {
       },
     });
 
-    // El canal EMAIL envía realmente por el proveedor de correo configurado (Mailjet o SMTP;
-    // ver common/mail/mail.service.ts). Si el destinatario no tiene correo registrado, o el
-    // correo no está configurado, el envío se omite de forma segura (el registro IN_APP de la
-    // notificación ya quedó guardado).
+    // El canal EMAIL envía realmente por SMTP (ver common/mail/mail.service.ts). Si el
+    // destinatario no tiene correo registrado, o el correo no está configurado, el envío se
+    // omite de forma segura (el registro IN_APP de la notificación ya quedó guardado).
     if (notification.channel === 'EMAIL') {
-      const recipientEmail = dto.recipientUserId
-        ? (await this.prisma.user.findUnique({ where: { id: dto.recipientUserId } }))?.email
-        : (await this.prisma.patient.findUnique({ where: { id: dto.recipientPatientId } }))?.email;
+      const recipientUser = dto.recipientUserId
+        ? await this.prisma.user.findUnique({ where: { id: dto.recipientUserId } })
+        : null;
+      const recipientPatient = dto.recipientPatientId
+        ? await this.prisma.patient.findUnique({ where: { id: dto.recipientPatientId } })
+        : null;
+
+      const recipientEmail = recipientUser?.email ?? recipientPatient?.email ?? null;
+      const recipientName = recipientUser?.firstName ?? recipientPatient?.firstName ?? undefined;
 
       if (recipientEmail) {
+        const content = notificationEmail({
+          title: dto.title,
+          body: dto.body,
+          recipientName,
+        });
+
         const delivery = await this.mailService.send({
           to: recipientEmail,
-          subject: dto.title,
-          textPart: dto.body,
+          toName: recipientName,
+          subject: content.subject,
+          textPart: content.textPart,
+          htmlPart: content.htmlPart,
         });
 
         // La notificación ya quedó guardada aunque el correo falle; se deja constancia

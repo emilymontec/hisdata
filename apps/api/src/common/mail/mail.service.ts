@@ -24,18 +24,6 @@ export interface MailDeliveryResult {
   error?: string;
 }
 
-/** Transporte de envío activo. */
-type MailTransport = 'mailjet' | 'smtp' | 'none';
-
-interface MailjetConfig {
-  apiKey: string;
-  secretKey: string;
-  apiUrl: string;
-}
-
-/** Límite de espera de la API HTTP de Mailjet para no colgar la petición del usuario. */
-const MAILJET_TIMEOUT_MS = 15_000;
-
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
   const candidate = error as { response?: string; code?: string; message?: string };
@@ -59,6 +47,9 @@ function escapeHtml(value: string): string {
  * Convierte un cuerpo en texto plano a HTML conservando los saltos de línea (en HTML los
  * "\n" se colapsan) y convirtiendo las URLs en enlaces clicables. Se escapa el contenido
  * para no romper el HTML ni permitir inyección.
+ *
+ * Solo se usa como respaldo: cada flujo enviará ya su propio `htmlPart` con la plantilla
+ * del sistema (ver common/mail/mail.templates.ts).
  */
 function renderTextAsHtml(text: string): string {
   const linked = escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
@@ -73,60 +64,49 @@ function formatAddress(email: string, name?: string): string {
 }
 
 /**
- * Envío transaccional de correo, usado por:
+ * Envío transaccional de correo por SMTP (nodemailer), usado por:
  *  - Restablecimiento de contraseña (auth.service.ts)
  *  - Código de verificación / segundo factor (auth.service.ts)
  *  - Creación de usuario con contraseña temporal (users.service.ts)
  *  - Canal EMAIL del módulo de notificaciones (notifications.service.ts)
  *
- * Se admiten dos transportes y el servicio elige uno automáticamente por prioridad:
+ * Se utiliza una cuenta de Gmail con «Contraseña de aplicación» (App Password):
+ * SMTP_HOST=smtp.gmail.com, SMTP_PORT=465 (SSL), SMTP_USER=<cuenta de Gmail> y
+ * SMTP_PASS=<contraseña de aplicación de 16 caracteres, SIN espacios>.
  *
- *  1. Mailjet (API HTTP v3.1 sobre HTTPS/443) — recomendado en producción. Render (plan
- *     Free) bloquea las conexiones SMTP salientes (puertos 25/465/587), por lo que el envío
- *     por SMTP termina en "Connection timeout" y el correo nunca sale. La API de Mailjet usa
- *     HTTPS y sí funciona. Variables: MAILJET_API_KEY, MAILJET_SECRET_KEY, MAIL_FROM_EMAIL
- *     (debe ser un remitente verificado en Mailjet), MAIL_FROM_NAME, MAILJET_API_URL
- *     (opcional).
+ * Requisitos de Gmail:
+ *  - La cuenta debe tener activada la verificación en 2 pasos.
+ *  - La «Contraseña de aplicación» se genera en https://myaccount.google.com/apppasswords
+ *    (no es la contraseña normal de la cuenta).
+ *  - MAIL_FROM_EMAIL debe coincidir con SMTP_USER (o ser un alias autorizado), porque Gmail
+ *    rechaza remitentes que no están vinculados a la cuenta autenticada.
  *
- *  2. SMTP (nodemailer) — alternativa para desarrollo local, donde no hay bloqueo de
- *     puertos. Variables: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS.
+ * Limitación conocida: el plan Free de Render bloquea las conexiones SMTP salientes
+ * (puertos 25/465/587), por lo que el envío funciona en local pero puede agotar el tiempo de
+ * espera en producción. Si eso ocurre, cada envío devuelve `delivered: false` con el error
+ * correspondiente y el flujo lo deja auditado (no rompe la petición del usuario).
  *
- * Si hay más de uno configurado se usa el de mayor prioridad (Mailjet > SMTP). Si no hay
- * ninguno, el servicio queda deshabilitado: cada envío se omite con un aviso y la petición
- * del usuario sigue funcionando (el correo no es un requisito para crear un usuario o
- * registrar una notificación).
+ * Si no hay credenciales, el servicio queda deshabilitado: cada envío se omite con un aviso y
+ * la petición del usuario sigue funcionando (el correo no es un requisito para crear un
+ * usuario o registrar una notificación).
  */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  private readonly transport: MailTransport;
+  private readonly transporter: Transporter | null;
   private readonly fromEmail?: string;
   private readonly fromName: string;
-
-  private readonly mailjet: MailjetConfig | null;
-  private readonly smtpTransporter: Transporter | null;
 
   constructor(private readonly configService: ConfigService) {
     this.fromName = this.configService.get<string>('MAIL_FROM_NAME') ?? 'HISDATA';
 
-    // --- Mailjet (HTTP API) ---
-    const mailjetApiKey = this.configService.get<string>('MAILJET_API_KEY')?.trim();
-    const mailjetSecretKey = this.configService.get<string>('MAILJET_SECRET_KEY')?.trim();
-    const mailjetApiUrl = (
-      this.configService.get<string>('MAILJET_API_URL') ?? 'https://api.mailjet.com'
-    ).replace(/\/+$/, '');
-    this.mailjet =
-      mailjetApiKey && mailjetSecretKey
-        ? { apiKey: mailjetApiKey, secretKey: mailjetSecretKey, apiUrl: mailjetApiUrl }
-        : null;
-
-    // --- SMTP (nodemailer) ---
-    const smtpHost = this.configService.get<string>('SMTP_HOST');
+    const smtpHost = this.configService.get<string>('SMTP_HOST')?.trim();
     const smtpPort = Number(this.configService.get<string>('SMTP_PORT') ?? 465);
-    const smtpUser = this.configService.get<string>('SMTP_USER');
+    const smtpUser = this.configService.get<string>('SMTP_USER')?.trim();
     const smtpPass = this.configService.get<string>('SMTP_PASS');
-    this.smtpTransporter =
+
+    this.transporter =
       smtpHost && smtpUser && smtpPass
         ? nodemailer.createTransport({
             host: smtpHost,
@@ -141,10 +121,7 @@ export class MailService {
           })
         : null;
 
-    this.transport = this.mailjet ? 'mailjet' : this.smtpTransporter ? 'smtp' : 'none';
-
-    // Remitente: el configurado o, en su defecto, el usuario SMTP. Con Mailjet es
-    // obligatorio (debe ser un remitente verificado en el panel de Mailjet).
+    // Remitente: el configurado o, en su defecto, el propio usuario SMTP.
     this.fromEmail =
       this.configService.get<string>('MAIL_FROM_EMAIL')?.trim() || smtpUser || undefined;
 
@@ -152,11 +129,10 @@ export class MailService {
   }
 
   private logConfiguration(): void {
-    if (this.transport === 'none') {
+    if (!this.transporter) {
       this.logger.warn(
-        'Correo no configurado (faltan MAILJET_API_KEY/MAILJET_SECRET_KEY y ' +
-          'SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos transaccionales no se enviarán; ' +
-          'se registrará un aviso por cada intento.',
+        'Correo no configurado (faltan SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos ' +
+          'transaccionales no se enviarán; se registrará un aviso por cada intento.',
       );
       return;
     }
@@ -168,20 +144,12 @@ export class MailService {
       return;
     }
 
-    if (this.transport === 'mailjet' && this.mailjet) {
-      this.logger.log(
-        `Correo configurado vía Mailjet (${this.mailjet.apiUrl}) — remitente: ${this.fromEmail}.`,
-      );
-      return;
-    }
-
     this.logger.log(`Correo configurado vía SMTP — remitente: ${this.fromEmail}.`);
 
     // Comprobación de conectividad no bloqueante para dejar constancia de si las credenciales
-    // SMTP funcionan. En producción los puertos SMTP suelen estar bloqueados: por eso se
-    // recomienda Mailjet, que usa HTTPS.
-    void this.smtpTransporter
-      ?.verify()
+    // SMTP funcionan. En el plan Free de Render los puertos SMTP suelen estar bloqueados.
+    void this.transporter
+      .verify()
       .then(() => this.logger.log('Conexión SMTP verificada correctamente.'))
       .catch((error: unknown) =>
         this.logger.warn(`No se pudo verificar la conexión SMTP: ${describeError(error)}.`),
@@ -190,7 +158,7 @@ export class MailService {
 
   /** true cuando hay un transporte y un remitente configurados. */
   isConfigured(): boolean {
-    return this.transport !== 'none' && Boolean(this.fromEmail);
+    return Boolean(this.transporter) && Boolean(this.fromEmail);
   }
 
   async send(input: SendMailInput): Promise<MailDeliveryResult> {
@@ -207,9 +175,7 @@ export class MailService {
       };
     }
 
-    return this.transport === 'mailjet'
-      ? this.sendViaMailjet(input)
-      : this.sendViaSmtp(input);
+    return this.sendViaSmtp(input);
   }
 
   private buildMessage(input: SendMailInput): {
@@ -228,111 +194,8 @@ export class MailService {
     };
   }
 
-  /**
-   * Envío a través de la API HTTP v3.1 de Mailjet (HTTPS/443). Autenticación Basic con
-   * "API Key : Secret Key". La respuesta es `{ Messages: [...] }` y hay que revisar el
-   * estado de cada mensaje: Mailjet puede devolver HTTP 200 con Status "error".
-   */
-  private async sendViaMailjet(input: SendMailInput): Promise<MailDeliveryResult> {
-    const mailjet = this.mailjet as MailjetConfig;
-    const message = this.buildMessage(input);
-
-    const payload = {
-      Messages: [
-        {
-          From: { Email: this.fromEmail as string, Name: this.fromName },
-          To: [input.toName ? { Email: input.to, Name: input.toName } : { Email: input.to }],
-          Subject: message.subject,
-          TextPart: message.text,
-          HTMLPart: message.html,
-        },
-      ],
-    };
-
-    // AbortController manual (en lugar de AbortSignal.timeout) para garantizar el timeout
-    // en cualquier versión de Node soportada.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), MAILJET_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(`${mailjet.apiUrl}/v3.1/send`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${Buffer.from(
-            `${mailjet.apiKey}:${mailjet.secretKey}`,
-          ).toString('base64')}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      const raw = await response.text();
-      const parsed = this.parseMailjetResponse(raw);
-
-      if (!response.ok) {
-        const error = parsed.error ?? `Mailjet respondió ${response.status}`;
-        this.logger.error(
-          `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${error}.`,
-        );
-        return { delivered: false, skipped: false, statusCode: response.status, error };
-      }
-
-      if (!parsed.ok) {
-        const error = parsed.error ?? 'Mailjet no confirmó el envío.';
-        this.logger.error(
-          `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${error}.`,
-        );
-        return { delivered: false, skipped: false, statusCode: response.status, error };
-      }
-
-      return { delivered: true, skipped: false, statusCode: response.status };
-    } catch (error) {
-      // Nunca se deja caer la petición original del usuario por un fallo del servidor de
-      // correo; se registra el mensaje técnico (sin datos sensibles) para diagnósticos.
-      const message = describeError(error);
-      this.logger.error(
-        `Fallo al enviar correo vía Mailjet (asunto: "${input.subject}"): ${message}. ` +
-          'Revisa MAILJET_API_KEY/MAILJET_SECRET_KEY y que MAIL_FROM_EMAIL sea un ' +
-          'remitente verificado en Mailjet.',
-      );
-      return { delivered: false, skipped: false, error: message };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /**
-   * Mailjet responde `{ Messages: [{ Status: "success" | "error", Errors: [...] }] }`.
-   * Se considera éxito solo si el primer mensaje trae Status "success".
-   */
-  private parseMailjetResponse(raw: string): { ok: boolean; error?: string } {
-    if (!raw) return { ok: false, error: 'Respuesta vacía de Mailjet.' };
-    try {
-      const parsed = JSON.parse(raw) as {
-        Messages?: Array<{
-          Status?: string;
-          Errors?: Array<{ ErrorMessage?: string; ErrorCode?: string }>;
-        }>;
-      };
-      const first = parsed.Messages?.[0];
-      if (first?.Status === 'success') return { ok: true };
-
-      const errors = (first?.Errors ?? [])
-        .map((item) => item.ErrorMessage ?? item.ErrorCode)
-        .filter((value): value is string => Boolean(value));
-
-      return {
-        ok: false,
-        error: errors.length > 0 ? errors.join(' | ') : (first?.Status ?? raw),
-      };
-    } catch {
-      return { ok: false, error: `Respuesta no reconocida de Mailjet: ${raw.slice(0, 300)}` };
-    }
-  }
-
   private async sendViaSmtp(input: SendMailInput): Promise<MailDeliveryResult> {
-    const transporter = this.smtpTransporter as Transporter;
+    const transporter = this.transporter as Transporter;
 
     try {
       const info = await transporter.sendMail(this.buildMessage(input));
@@ -356,7 +219,8 @@ export class MailService {
       const message = describeError(error);
       this.logger.error(
         `Fallo al enviar correo vía SMTP (asunto: "${input.subject}"): ${message}. ` +
-          'Revisa SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS.',
+          'Revisa SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS y que SMTP_PASS sea una ' +
+          '«Contraseña de aplicación» de Gmail.',
       );
       return { delivered: false, skipped: false, error: message };
     }
