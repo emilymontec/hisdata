@@ -5,6 +5,7 @@ import { resolve } from 'path';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { HealthModule } from './common/health/health.module';
+import { AppController } from './app.controller';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -67,6 +68,7 @@ import { EmergencyModule } from './modules/emergency/emergency.module';
     // Facturación fiscal/tarifaria, Cirugía e integraciones externas reales: EXCLUIDOS
     // deliberadamente (ver docs/gestion/decisiones-pendientes.md)
   ],
+  controllers: [AppController],
   providers: [
     // Orden de ejecución: Throttler -> Auth (JWT) -> Roles. Todas protegidas por defecto;
     // los endpoints públicos se marcan explícitamente con @Public().
