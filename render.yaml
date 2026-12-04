@@ -18,17 +18,15 @@ services:
         sync: false
       - key: DIRECT_URL
         sync: false
-      # Correo transaccional en producción: SMTP con «Contraseña de aplicación» de Gmail.
-      # Define SMTP_USER, SMTP_PASS (app password de 16 caracteres) y MAIL_FROM_EMAIL en el
-      # panel de Render (Environment). OJO: el plan Free de Render bloquea los puertos SMTP
-      # salientes (25/465/587), por lo que el envío puede agotar el tiempo de espera.
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: 465
-      - key: SMTP_USER
+      # Correo transaccional en producción: Gmail API (OAuth2 sobre HTTPS/443), porque el plan
+      # Free de Render bloquea el SMTP saliente (puertos 25/465/587). Define GMAIL_CLIENT_ID,
+      # GMAIL_CLIENT_SECRET y GMAIL_REFRESH_TOKEN en el panel de Render (Environment), junto
+      # con MAIL_FROM_EMAIL (la cuenta de Gmail autorizada).
+      - key: GMAIL_CLIENT_ID
         sync: false
-      - key: SMTP_PASS
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
       - key: MAIL_FROM_EMAIL
         sync: false

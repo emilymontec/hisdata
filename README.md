@@ -104,8 +104,16 @@ DIRECT_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?sche
 JWT_ACCESS_SECRET=generate-a-long-random-value
 APP_PUBLIC_URL=http://localhost:5173
 
-# Transactional email (optional in dev). Sends over SMTP using a Gmail account with an
-# "App Password" (16 characters, no spaces). MAIL_FROM_EMAIL must match SMTP_USER.
+# Transactional email (optional in dev). Transport is picked by priority: Gmail API
+# (OAuth2 over HTTPS) → SMTP. Use the Gmail API in production; the app's HTML comes from the
+# templates in apps/api/src/common/mail/mail.templates.ts.
+#
+# (1) Gmail API — recommended for production (works on Render's Free plan):
+# GMAIL_CLIENT_ID=your-oauth-client-id
+# GMAIL_CLIENT_SECRET=your-oauth-client-secret
+# GMAIL_REFRESH_TOKEN=your-oauth-refresh-token
+#
+# (2) SMTP with a Gmail "App Password" — local development only:
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=your-account@gmail.com
@@ -114,9 +122,15 @@ MAIL_FROM_EMAIL=your-account@gmail.com
 MAIL_FROM_NAME=HISDATA
 ```
 
-Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. For Gmail, enable 2-step verification and generate an **App Password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) — this is not your normal account password. The HTML for each message is built from the templates in [apps/api/src/common/mail/mail.templates.ts](apps/api/src/common/mail/mail.templates.ts), which follow the app's visual system.
+Email credentials are **optional** in development: without them the backend does not fail, it just logs a warning per attempt. The HTML for each message is built from the templates in [apps/api/src/common/mail/mail.templates.ts](apps/api/src/common/mail/mail.templates.ts), which follow the app's visual system.
 
-Render's Free plan blocks outbound SMTP (ports 25/465/587), so email delivery can time out in production even though it works locally. When a send fails, the API does not break the request: it records `delivered: false` and audits the reason.
+**Gmail API (OAuth2 over HTTPS)** is the transport for production. Render's Free plan blocks outbound SMTP (ports 25/465/587), so SMTP times out there; the Gmail API uses HTTPS and works. Setup:
+1. Create a project in [console.cloud.google.com](https://console.cloud.google.com) and enable the **Gmail API**.
+2. Configure the OAuth consent screen and create an **OAuth client ID** (type *Web application*), adding `https://developers.google.com/oauthplayground` as an authorized redirect URI.
+3. Get a **refresh token** with the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) (gear icon → *Use your own OAuth credentials*) authorizing the scope `https://www.googleapis.com/auth/gmail.send`.
+4. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` and `MAIL_FROM_EMAIL` (the Gmail account you authorized).
+
+For local SMTP instead, enable 2-step verification and generate an **App Password** at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). When any send fails, the API does not break the request: it records `delivered: false` and audits the reason.
 
 To use Supabase instead of local PostgreSQL, set `DATABASE_URL` to the project's Transaction pooler URI (port `6543`, with `pgbouncer=true`) and `DIRECT_URL` to its Direct URI. If direct connections are unavailable in your network, use the Session pooler URI (port `5432`) for `DIRECT_URL`. Keep both URLs in the backend environment only; do not commit them or expose them to the frontend. See [docs/despliegue/entornos-y-configuracion.md](docs/despliegue/entornos-y-configuracion.md#conectar-con-supabase) for details.
 

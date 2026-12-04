@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { Transporter } from 'nodemailer';
+import { randomBytes } from 'crypto';
 
 export interface SendMailInput {
   to: string;
@@ -23,6 +24,21 @@ export interface MailDeliveryResult {
   statusCode?: number;
   error?: string;
 }
+
+/** Transporte de envío activo. */
+type MailTransport = 'gmail-api' | 'smtp' | 'none';
+
+interface GmailApiConfig {
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  tokenUrl: string;
+}
+
+const GMAIL_SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+/** Margen para renovar el access token antes de que caduque (los de Google duran ~1 h). */
+const GMAIL_TOKEN_SKEW_MS = 60_000;
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -48,7 +64,7 @@ function escapeHtml(value: string): string {
  * "\n" se colapsan) y convirtiendo las URLs en enlaces clicables. Se escapa el contenido
  * para no romper el HTML ni permitir inyección.
  *
- * Solo se usa como respaldo: cada flujo enviará ya su propio `htmlPart` con la plantilla
+ * Solo se usa como respaldo: cada flujo envía ya su propio `htmlPart` con la plantilla
  * del sistema (ver common/mail/mail.templates.ts).
  */
 function renderTextAsHtml(text: string): string {
@@ -63,50 +79,131 @@ function formatAddress(email: string, name?: string): string {
   return name ? `${name} <${email}>` : email;
 }
 
+/** Codifica cabeceras con caracteres no ASCII (tildes, etc.) según RFC 2047. */
+function encodeHeader(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x20-\x7E]*$/.test(value)) return value;
+  return `=?UTF-8?B?${Buffer.from(value, 'utf8').toString('base64')}?=`;
+}
+
+/** Construye un mensaje MIME `multipart/alternative` (texto + HTML) para la Gmail API. */
+function buildMimeMessage(message: {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): string {
+  const boundary = `hisdata_${randomBytes(16).toString('hex')}`;
+  return [
+    `From: ${message.from}`,
+    `To: ${message.to}`,
+    `Subject: ${encodeHeader(message.subject)}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(message.text, 'utf8').toString('base64'),
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(message.html, 'utf8').toString('base64'),
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+}
+
+/** La Gmail API espera el mensaje en base64url. */
+function toBase64Url(value: string): string {
+  return Buffer.from(value, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+/** Extrae el mensaje legible del error JSON que devuelve Google. */
+function parseGoogleError(raw: string): string | undefined {
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: string | { message?: string; status?: string };
+      error_description?: string;
+    };
+    if (typeof parsed.error === 'string') return parsed.error_description ?? parsed.error;
+    return parsed.error?.message ?? parsed.error?.status;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Envío transaccional de correo por SMTP (nodemailer), usado por:
+ * Envío transaccional de correo, usado por:
  *  - Restablecimiento de contraseña (auth.service.ts)
  *  - Código de verificación / segundo factor (auth.service.ts)
  *  - Creación de usuario con contraseña temporal (users.service.ts)
  *  - Canal EMAIL del módulo de notificaciones (notifications.service.ts)
  *
- * Se utiliza una cuenta de Gmail con «Contraseña de aplicación» (App Password):
- * SMTP_HOST=smtp.gmail.com, SMTP_PORT=465 (SSL), SMTP_USER=<cuenta de Gmail> y
- * SMTP_PASS=<contraseña de aplicación de 16 caracteres, SIN espacios>.
+ * El servicio elige el transporte automáticamente por prioridad:
  *
- * Requisitos de Gmail:
- *  - La cuenta debe tener activada la verificación en 2 pasos.
- *  - La «Contraseña de aplicación» se genera en https://myaccount.google.com/apppasswords
- *    (no es la contraseña normal de la cuenta).
- *  - MAIL_FROM_EMAIL debe coincidir con SMTP_USER (o ser un alias autorizado), porque Gmail
- *    rechaza remitentes que no están vinculados a la cuenta autenticada.
+ *  1. Gmail API (OAuth2 sobre HTTPS/443) — recomendado en producción. Render (plan Free)
+ *     bloquea las conexiones SMTP salientes (puertos 25/465/587), por lo que el envío por
+ *     SMTP termina en "Connection timeout". La Gmail API usa HTTPS y sí funciona. Usa la
+ *     misma cuenta de Gmail como remitente. Variables: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
+ *     GMAIL_REFRESH_TOKEN, MAIL_FROM_EMAIL (debe ser esa cuenta), MAIL_FROM_NAME,
+ *     GMAIL_TOKEN_URL (opcional).
  *
- * Limitación conocida: el plan Free de Render bloquea las conexiones SMTP salientes
- * (puertos 25/465/587), por lo que el envío funciona en local pero puede agotar el tiempo de
- * espera en producción. Si eso ocurre, cada envío devuelve `delivered: false` con el error
- * correspondiente y el flujo lo deja auditado (no rompe la petición del usuario).
+ *  2. SMTP (nodemailer) — alternativa para desarrollo local, donde no hay bloqueo de
+ *     puertos. Variables: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS.
  *
- * Si no hay credenciales, el servicio queda deshabilitado: cada envío se omite con un aviso y
- * la petición del usuario sigue funcionando (el correo no es un requisito para crear un
- * usuario o registrar una notificación).
+ * Si hay más de uno configurado se usa el de mayor prioridad (Gmail API > SMTP). Si no hay
+ * ninguno, el servicio queda deshabilitado: cada envío se omite con un aviso y la petición
+ * del usuario sigue funcionando (el correo no es un requisito para crear un usuario o
+ * registrar una notificación).
  */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
 
-  private readonly transporter: Transporter | null;
+  private readonly transport: MailTransport;
   private readonly fromEmail?: string;
   private readonly fromName: string;
+
+  private readonly gmailApi: GmailApiConfig | null;
+  private readonly smtpTransporter: Transporter | null;
+
+  /** Access token de Gmail en caché (evita pedir uno nuevo en cada envío). */
+  private gmailToken?: { value: string; expiresAt: number };
 
   constructor(private readonly configService: ConfigService) {
     this.fromName = this.configService.get<string>('MAIL_FROM_NAME') ?? 'HISDATA';
 
+    // --- Gmail API (OAuth2 sobre HTTPS) ---
+    const gmailClientId = this.configService.get<string>('GMAIL_CLIENT_ID')?.trim();
+    const gmailClientSecret = this.configService.get<string>('GMAIL_CLIENT_SECRET')?.trim();
+    const gmailRefreshToken = this.configService.get<string>('GMAIL_REFRESH_TOKEN')?.trim();
+    const gmailTokenUrl = (
+      this.configService.get<string>('GMAIL_TOKEN_URL') ?? GOOGLE_TOKEN_URL
+    ).trim();
+    this.gmailApi =
+      gmailClientId && gmailClientSecret && gmailRefreshToken
+        ? {
+            clientId: gmailClientId,
+            clientSecret: gmailClientSecret,
+            refreshToken: gmailRefreshToken,
+            tokenUrl: gmailTokenUrl,
+          }
+        : null;
+
+    // --- SMTP (nodemailer) ---
     const smtpHost = this.configService.get<string>('SMTP_HOST')?.trim();
     const smtpPort = Number(this.configService.get<string>('SMTP_PORT') ?? 465);
     const smtpUser = this.configService.get<string>('SMTP_USER')?.trim();
     const smtpPass = this.configService.get<string>('SMTP_PASS');
-
-    this.transporter =
+    this.smtpTransporter =
       smtpHost && smtpUser && smtpPass
         ? nodemailer.createTransport({
             host: smtpHost,
@@ -121,7 +218,9 @@ export class MailService {
           })
         : null;
 
-    // Remitente: el configurado o, en su defecto, el propio usuario SMTP.
+    this.transport = this.gmailApi ? 'gmail-api' : this.smtpTransporter ? 'smtp' : 'none';
+
+    // Remitente: el configurado o, en su defecto, el usuario SMTP.
     this.fromEmail =
       this.configService.get<string>('MAIL_FROM_EMAIL')?.trim() || smtpUser || undefined;
 
@@ -129,10 +228,11 @@ export class MailService {
   }
 
   private logConfiguration(): void {
-    if (!this.transporter) {
+    if (this.transport === 'none') {
       this.logger.warn(
-        'Correo no configurado (faltan SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos ' +
-          'transaccionales no se enviarán; se registrará un aviso por cada intento.',
+        'Correo no configurado (faltan GMAIL_CLIENT_ID/GMAIL_CLIENT_SECRET/GMAIL_REFRESH_TOKEN ' +
+          'y SMTP_HOST/SMTP_USER/SMTP_PASS). Los correos transaccionales no se enviarán; ' +
+          'se registrará un aviso por cada intento.',
       );
       return;
     }
@@ -144,12 +244,26 @@ export class MailService {
       return;
     }
 
+    if (this.transport === 'gmail-api' && this.gmailApi) {
+      this.logger.log(
+        `Correo configurado vía Gmail API (OAuth2/HTTPS) — remitente: ${this.fromEmail}.`,
+      );
+
+      // Comprobación no bloqueante de las credenciales: pide un access token una vez.
+      void this.getGmailAccessToken(this.gmailApi)
+        .then(() => this.logger.log('Credenciales de Gmail API verificadas correctamente.'))
+        .catch((error: unknown) =>
+          this.logger.warn(`No se pudo verificar la Gmail API: ${describeError(error)}.`),
+        );
+      return;
+    }
+
     this.logger.log(`Correo configurado vía SMTP — remitente: ${this.fromEmail}.`);
 
-    // Comprobación de conectividad no bloqueante para dejar constancia de si las credenciales
-    // SMTP funcionan. En el plan Free de Render los puertos SMTP suelen estar bloqueados.
-    void this.transporter
-      .verify()
+    // Comprobación de conectividad no bloqueante. En el plan Free de Render los puertos SMTP
+    // suelen estar bloqueados: por eso se recomienda la Gmail API, que usa HTTPS.
+    void this.smtpTransporter
+      ?.verify()
       .then(() => this.logger.log('Conexión SMTP verificada correctamente.'))
       .catch((error: unknown) =>
         this.logger.warn(`No se pudo verificar la conexión SMTP: ${describeError(error)}.`),
@@ -158,7 +272,7 @@ export class MailService {
 
   /** true cuando hay un transporte y un remitente configurados. */
   isConfigured(): boolean {
-    return Boolean(this.transporter) && Boolean(this.fromEmail);
+    return this.transport !== 'none' && Boolean(this.fromEmail);
   }
 
   async send(input: SendMailInput): Promise<MailDeliveryResult> {
@@ -175,7 +289,9 @@ export class MailService {
       };
     }
 
-    return this.sendViaSmtp(input);
+    return this.transport === 'gmail-api'
+      ? this.sendViaGmailApi(input)
+      : this.sendViaSmtp(input);
   }
 
   private buildMessage(input: SendMailInput): {
@@ -194,8 +310,91 @@ export class MailService {
     };
   }
 
+  /**
+   * Obtiene un access token de Google a partir del refresh token (flujo OAuth2
+   * `refresh_token`) y lo mantiene en caché hasta poco antes de su caducidad.
+   */
+  private async getGmailAccessToken(gmail: GmailApiConfig): Promise<string> {
+    const now = Date.now();
+    if (this.gmailToken && this.gmailToken.expiresAt > now + GMAIL_TOKEN_SKEW_MS) {
+      return this.gmailToken.value;
+    }
+
+    const response = await fetch(gmail.tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: gmail.clientId,
+        client_secret: gmail.clientSecret,
+        refresh_token: gmail.refreshToken,
+        grant_type: 'refresh_token',
+      }),
+    });
+
+    const raw = await response.text();
+    if (!response.ok) {
+      throw new Error(
+        `No se pudo obtener el token de Google (${response.status}): ${
+          parseGoogleError(raw) ?? raw.slice(0, 200)
+        }`,
+      );
+    }
+
+    const parsed = JSON.parse(raw) as { access_token?: string; expires_in?: number };
+    if (!parsed.access_token) {
+      throw new Error('La respuesta de Google no incluyó access_token.');
+    }
+
+    const expiresAt = now + (parsed.expires_in ?? 3600) * 1000;
+    this.gmailToken = { value: parsed.access_token, expiresAt };
+    return parsed.access_token;
+  }
+
+  /**
+   * Envía el mensaje con la Gmail API (`users.messages.send`) sobre HTTPS/443. Es el
+   * transporte que funciona en el plan Free de Render, donde el SMTP saliente está bloqueado.
+   */
+  private async sendViaGmailApi(input: SendMailInput): Promise<MailDeliveryResult> {
+    const gmail = this.gmailApi as GmailApiConfig;
+
+    try {
+      const accessToken = await this.getGmailAccessToken(gmail);
+      const raw = toBase64Url(buildMimeMessage(this.buildMessage(input)));
+
+      const response = await fetch(GMAIL_SEND_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ raw }),
+      });
+
+      const body = await response.text();
+      if (!response.ok) {
+        const error = parseGoogleError(body) ?? `Gmail API respondió ${response.status}`;
+        this.logger.error(
+          `Fallo al enviar correo vía Gmail API (asunto: "${input.subject}"): ${error}.`,
+        );
+        return { delivered: false, skipped: false, statusCode: response.status, error };
+      }
+
+      return { delivered: true, skipped: false, statusCode: response.status };
+    } catch (error) {
+      // Nunca se deja caer la petición original del usuario por un fallo del servidor de
+      // correo; se registra el mensaje técnico (sin datos sensibles) para diagnósticos.
+      const message = describeError(error);
+      this.logger.error(
+        `Fallo al enviar correo vía Gmail API (asunto: "${input.subject}"): ${message}. ` +
+          'Revisa GMAIL_CLIENT_ID/GMAIL_CLIENT_SECRET/GMAIL_REFRESH_TOKEN y que ' +
+          'MAIL_FROM_EMAIL sea la cuenta de Gmail autorizada.',
+      );
+      return { delivered: false, skipped: false, error: message };
+    }
+  }
+
   private async sendViaSmtp(input: SendMailInput): Promise<MailDeliveryResult> {
-    const transporter = this.transporter as Transporter;
+    const transporter = this.smtpTransporter as Transporter;
 
     try {
       const info = await transporter.sendMail(this.buildMessage(input));
