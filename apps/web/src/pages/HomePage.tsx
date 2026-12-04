@@ -191,7 +191,7 @@ export function HomePage() {
         eyebrow="Panel principal"
         eyebrowIcon="home"
         title={`${greeting()}, ${user?.firstName ?? ''}`}
-        description="Este es el punto de partida de H.I.S.DATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
+        description="Este es el punto de partida de HISDATA. Desde aquí accedes a los módulos clínicos, administrativos y operativos habilitados para tu rol."
         actions={<LiveClock />}
       />
 

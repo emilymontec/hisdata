@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { ROLE_LABELS, canAccess } from '../config/access';
 import { ForbiddenPage } from '../pages/ForbiddenPage';
 import { Icon, IconName } from './ui/Icon';
+import { Brand } from './ui/Brand';
 
 interface NavItem {
   to: string;
@@ -181,7 +182,7 @@ export function AppShell() {
             <Icon name="menu" size={17} />
           </button>
           <Link to="/" className="app-topbar-brand" title="Ir al inicio">
-            H.I.S.DATA
+            <Brand compact />
           </Link>
 
           <span className="topbar-divider" aria-hidden="true" />
@@ -198,7 +199,6 @@ export function AppShell() {
               )}
               {viewMeta && <span className="crumb-current">{viewMeta.label}</span>}
             </nav>
-            {viewMeta && <span className="view-title">{viewMeta.label}</span>}
           </div>
         </div>
 

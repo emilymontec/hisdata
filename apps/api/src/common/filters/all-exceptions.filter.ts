@@ -9,6 +9,30 @@ import {
 import { Request, Response } from 'express';
 
 /**
+ * Extrae un mensaje legible del payload de una HttpException (Nest envuelve el mensaje
+ * en un objeto { statusCode, message, error }). Una excepción estándar debe devolver
+ * texto y las validaciones, un arreglo de textos: así el cliente puede mostrarlo.
+ */
+function extractMessage(exception: unknown, isHttpException: boolean): string | string[] {
+  if (!isHttpException) {
+    return 'Ha ocurrido un error inesperado. Intente nuevamente más tarde.';
+  }
+
+  const payload = (exception as HttpException).getResponse();
+  if (typeof payload === 'string') return payload;
+
+  if (payload && typeof payload === 'object') {
+    const candidate = (payload as { message?: unknown }).message;
+    if (typeof candidate === 'string') return candidate;
+    if (Array.isArray(candidate)) {
+      return candidate.filter((item): item is string => typeof item === 'string');
+    }
+  }
+
+  return (exception as HttpException).message;
+}
+
+/**
  * Captura toda excepción no manejada.
  * Regla de seguridad del proyecto: nunca exponer stack traces, consultas SQL,
  * rutas de archivos ni datos clínicos/credenciales en la respuesta al cliente.
@@ -28,9 +52,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const clientMessage = isHttpException
-      ? exception.getResponse()
-      : 'Ha ocurrido un error inesperado. Intente nuevamente más tarde.';
+    const clientMessage = extractMessage(exception, isHttpException);
 
     // Log técnico interno (nunca se envía al cliente)
     this.logger.error({

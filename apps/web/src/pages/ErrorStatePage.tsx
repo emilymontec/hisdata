@@ -12,10 +12,7 @@ export function ErrorStatePage({ code, icon, title, description }: Props) {
   return (
     <div className="auth-screen">
       <div className="auth-card" style={{ textAlign: 'center' }}>
-        <div
-          className="auth-brand-mark"
-          style={{ margin: '0 auto 1rem', background: 'var(--color-bg-sunken)', color: 'var(--color-text-muted)' }}
-        >
+        <div className="auth-brand-mark" style={{ margin: '0 auto 1rem' }}>
           <Icon name={icon} size={22} />
         </div>
         <div className="page-header-eyebrow" style={{ justifyContent: 'center' }}>

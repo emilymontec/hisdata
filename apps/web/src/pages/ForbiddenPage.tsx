@@ -6,7 +6,7 @@ export function ForbiddenPage() {
       code="403"
       icon="shield"
       title="Acceso no autorizado"
-      description="Tu rol actual no tiene permisos para ver esta sección de H.I.S.DATA."
+      description="Tu rol actual no tiene permisos para ver esta sección de HISDATA."
     />
   );
 }

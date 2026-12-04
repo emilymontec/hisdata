@@ -2,6 +2,8 @@ import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Icon } from '../components/ui/Icon';
+import { AuthLayout } from '../components/ui/AuthLayout';
+import { apiErrorMessage } from '../services/errors';
 
 export function LoginPage() {
   const { login, verifyTwoFactor } = useAuth();
@@ -19,7 +21,7 @@ export function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email.trim(), password);
       if (result.requiresTwoFactor && result.challengeId) {
         setChallengeId(result.challengeId);
         setDebugCode(result.debugCode ?? null);
@@ -27,8 +29,8 @@ export function LoginPage() {
       } else {
         navigate('/');
       }
-    } catch {
-      setError('No pudimos iniciar tu sesión. Verifica tu correo y contraseña.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'No pudimos iniciar tu sesión. Verifica tu correo y contraseña.'));
     } finally {
       setLoading(false);
     }
@@ -42,8 +44,8 @@ export function LoginPage() {
     try {
       await verifyTwoFactor(challengeId, code);
       navigate('/');
-    } catch {
-      setError('El código es inválido o expiró.');
+    } catch (err) {
+      setError(apiErrorMessage(err, 'El código es inválido o expiró.'));
     } finally {
       setLoading(false);
     }
@@ -51,16 +53,28 @@ export function LoginPage() {
 
   if (challengeId) {
     return (
-      <div className="auth-screen">
-        <form className="auth-card" onSubmit={handleVerify}>
-          <div className="auth-product">H.I.S.DATA</div>
-          <div className="brand">Verifica tu identidad</div>
-          <p className="subtitle">
-            {debugCode
-              ? 'Código temporal de verificación para este entorno de desarrollo:'
-              : 'Tu rol requiere un segundo factor. Enviamos un código de 6 dígitos a tu correo.'}
-          </p>
-
+      <AuthLayout
+        title="Verifica tu identidad"
+        subtitle={
+          debugCode
+            ? 'Código temporal de verificación para este entorno de desarrollo.'
+            : 'Tu rol requiere un segundo factor. Enviamos un código de 6 dígitos a tu correo.'
+        }
+        footnote={
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              setChallengeId(null);
+              setDebugCode(null);
+              setCode('');
+            }}
+          >
+            Volver
+          </button>
+        }
+      >
+        <form onSubmit={handleVerify}>
           {error && (
             <p className="error-text">
               <Icon name="alert-circle" size={16} />
@@ -75,28 +89,20 @@ export function LoginPage() {
               inputMode="numeric"
               maxLength={6}
               required
+              autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </div>
 
-          <button className="btn-primary" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
+          <button
+            className="btn-primary"
+            type="submit"
+            disabled={loading}
+            style={{ width: '100%' }}
+          >
             {loading ? 'Verificando…' : 'Verificar e ingresar'}
           </button>
-
-          <p className="auth-footnote">
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => {
-                setChallengeId(null);
-                setDebugCode(null);
-                setCode('');
-              }}
-            >
-              Volver
-            </button>
-          </p>
 
           {debugCode && (
             <p className="auth-footnote">
@@ -104,17 +110,23 @@ export function LoginPage() {
             </p>
           )}
         </form>
-      </div>
+      </AuthLayout>
     );
   }
 
   return (
-    <div className="auth-screen">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <div className="auth-product">H.I.S.DATA</div>
-        <div className="brand">Iniciar sesión</div>
-        <p className="subtitle">Sistema de información hospitalario</p>
-
+    <AuthLayout
+      title="Iniciar sesión"
+      subtitle="Accede con tu cuenta institucional para entrar a HISDATA."
+      footnote={
+        <>
+          <Link to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
+          <br />
+          <Link to="/bienvenida">Volver a la página de inicio</Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit}>
         {error && (
           <p className="error-text">
             <Icon name="alert-circle" size={16} />
@@ -146,15 +158,15 @@ export function LoginPage() {
           />
         </div>
 
-        <button className="btn-primary" type="submit" disabled={loading} style={{ width: '100%', justifyContent: 'center' }}>
+        <button
+          className="btn-primary"
+          type="submit"
+          disabled={loading}
+          style={{ width: '100%' }}
+        >
           {loading ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
-
-        <p className="auth-footnote">
-          <Link to="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>
-        </p>
-        <p className="auth-footnote">Acceso restringido a personal autorizado de la institución.</p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

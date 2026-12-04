@@ -1,6 +1,7 @@
 export { Icon } from './Icon';
 export type { IconName } from './Icon';
 export { PageHeader } from './PageHeader';
+export { AuthLayout } from './AuthLayout';
 export { EmptyState } from './EmptyState';
 export { StatCard } from './StatCard';
 export { Drawer } from './Drawer';

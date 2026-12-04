@@ -74,7 +74,7 @@ export function UsersAdminPage() {
         eyebrow="Administración"
         eyebrowIcon="users"
         title="Usuarios y roles"
-        description="Creación, desactivación y asignación de roles del personal con acceso a H.I.S.DATA."
+        description="Creación, desactivación y asignación de roles del personal con acceso a HISDATA."
         actions={
           <button className="btn-primary" type="button" onClick={() => setShowForm((v) => !v)}>
             {showForm ? 'Cancelar' : '+ Nuevo usuario'}

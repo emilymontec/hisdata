@@ -27,8 +27,8 @@ export class NotificationsService {
       },
     });
 
-    // El canal EMAIL ahora envía realmente vía Mailjet (ver common/mail/mail.service.ts).
-    // Si el destinatario no tiene correo registrado, o Mailjet no está configurado, el envío
+    // El canal EMAIL ahora envía realmente vía SMTP (ver common/mail/mail.service.ts).
+    // Si el destinatario no tiene correo registrado, o el SMTP no está configurado, el envío
     // se omite de forma segura (el registro IN_APP de la notificación ya quedó guardado).
     if (notification.channel === 'EMAIL') {
       const recipientEmail = dto.recipientUserId

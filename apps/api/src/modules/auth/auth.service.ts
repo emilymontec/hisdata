@@ -2,6 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -160,7 +161,7 @@ export class AuthService {
       },
     });
 
-    await this.mailService.send({
+    const delivery = await this.mailService.send({
       to: email,
       toName: firstName,
       subject: 'Tu código de verificación de HISDATA',
@@ -170,6 +171,25 @@ export class AuthService {
         `Este código expira en ${LOGIN_CHALLENGE_TTL_MINUTES} minutos.\n\n` +
         'Si no intentaste iniciar sesión, ignora este mensaje y contacta al administrador.',
     });
+
+    // En producción, un código que no pudo enviarse deja al usuario sin forma de completar
+    // el segundo factor. Se informa el fallo en lugar de mostrar un formulario inutilizable.
+    // En desarrollo se continúa y el código viaja en la respuesta (debugCode) para poder probar.
+    if (!delivery.delivered && this.configService.get('NODE_ENV') === 'production') {
+      await this.prisma.loginChallenge.delete({ where: { id: challenge.id } }).catch(() => undefined);
+      await this.auditService.record({
+        actorUserId: userId,
+        action: 'LOGIN_CHALLENGE_DELIVERY_FAILED',
+        metadata: {
+          reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
+          statusCode: delivery.statusCode ?? null,
+        },
+      });
+
+      throw new ServiceUnavailableException(
+        'No pudimos enviar el código de verificación por correo. Contacta al administrador del sistema.',
+      );
+    }
 
     return { challenge, code };
   }
@@ -233,7 +253,7 @@ export class AuthService {
   }
 
   async requestPasswordReset(email: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findUnique({ where: { email: email.trim() } });
     // Respuesta idéntica exista o no el usuario, para no filtrar qué correos están registrados.
     if (!user) return;
 
@@ -251,7 +271,7 @@ export class AuthService {
     const appUrl = this.configService.get<string>('APP_PUBLIC_URL') ?? 'http://localhost:5173';
     const resetLink = `${appUrl}/recuperar-contrasena?token=${rawToken}`;
 
-    await this.mailService.send({
+    const delivery = await this.mailService.send({
       to: user.email,
       toName: user.firstName,
       subject: 'Restablece tu contraseña de HISDATA',
@@ -262,7 +282,21 @@ export class AuthService {
         'Si no solicitaste este cambio, ignora este mensaje.',
     });
 
-    // Además del envío real por Mailjet, se devuelve el token aquí mismo SOLO en entornos no
+    // Se mantiene la respuesta genérica exista o no el usuario, pero el fallo de entrega
+    // queda auditado para que operaciones detecte credenciales SMTP inválidas o un servidor
+    // de correo no configurado.
+    if (!delivery.delivered) {
+      await this.auditService.record({
+        actorUserId: user.id,
+        action: 'PASSWORD_RESET_DELIVERY_FAILED',
+        metadata: {
+          reason: delivery.skipped ? 'mail_not_configured' : 'provider_error',
+          statusCode: delivery.statusCode ?? null,
+        },
+      });
+    }
+
+    // Además del envío real por SMTP, se devuelve el token aquí mismo SOLO en entornos no
     // productivos, para poder probar el flujo completo sin depender de una bandeja de correo real.
     if (this.configService.get('NODE_ENV') !== 'production') {
       return { debugToken: rawToken };

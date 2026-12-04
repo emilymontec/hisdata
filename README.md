@@ -8,6 +8,9 @@
 
 <sub> Created by: </sub>
 <p align="center">
+  <a href="https://github.com/jemcu">Gemima Cerpa</a>
+  <a href="https://github.com/">Miguel Centeno</a>
+  <a href="https://github.com/jailisita">Jailiss Gómez</a>
   <a href="https://github.com/emilymontec">Emily Monterrosa</a>
 </p>
 
@@ -100,15 +103,17 @@ DATABASE_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?sc
 DIRECT_URL=postgresql://hisdata:hisdata_dev_password@localhost:5432/hisdata?schema=public
 JWT_ACCESS_SECRET=generate-a-long-random-value
 APP_PUBLIC_URL=http://localhost:5173
-MAILJET_API_KEY=
-MAILJET_API_SECRET=
-MAILJET_FROM_EMAIL=notificaciones@tu-dominio-verificado.com
-MAILJET_FROM_NAME=HISDATA
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM_EMAIL=notificaciones@tu-dominio.com
+MAIL_FROM_NAME=HISDATA
 ```
 
 To use Supabase instead of local PostgreSQL, set `DATABASE_URL` to the project's Transaction pooler URI (port `6543`, with `pgbouncer=true`) and `DIRECT_URL` to its Direct URI. If direct connections are unavailable in your network, use the Session pooler URI (port `5432`) for `DIRECT_URL`. Keep both URLs in the backend environment only; do not commit them or expose them to the frontend. See [docs/despliegue/entornos-y-configuracion.md](docs/despliegue/entornos-y-configuracion.md#conectar-con-supabase) for details.
 
-Set `JWT_ACCESS_SECRET` to a long random value (`openssl rand -hex 64`). The Mailjet credentials are **optional** in development: without them the backend does not fail — it only logs a warning and skips the actual email delivery.
+Set `JWT_ACCESS_SECRET` to a long random value (`openssl rand -hex 64`). The SMTP credentials are **optional** in development: without them the backend does not fail. For Gmail, use `smtp.gmail.com` on port `465` with an **App Password** (requires 2-step verification on the account). Sending directly from the Gmail account makes SPF/DKIM pass as Google, so messages reach the inbox; sending from a `@gmail.com` sender through a third-party provider instead causes them to be flagged as spam.
 
 ### Install dependencies
 

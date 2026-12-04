@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AuditService } from '../audit/audit.service';
@@ -31,13 +32,16 @@ describe('AuthService login challenge', () => {
       },
       loginChallenge: {
         create: jest.fn().mockResolvedValue({ id: 'challenge-1' }),
+        delete: jest.fn().mockResolvedValue({ id: 'challenge-1' }),
       },
     };
     const configService = {
       get: jest.fn().mockReturnValue(nodeEnv),
     };
     const auditService = { record: jest.fn().mockResolvedValue(undefined) };
-    const mailService = { send: jest.fn().mockResolvedValue(undefined) };
+    const mailService = {
+      send: jest.fn().mockResolvedValue({ delivered: true, skipped: false, statusCode: 200 }),
+    };
     const service = new AuthService(
       prisma as unknown as PrismaService,
       {} as JwtService,
@@ -46,7 +50,7 @@ describe('AuthService login challenge', () => {
       mailService as unknown as MailService,
     );
 
-    return { service, mailService, password, user };
+    return { service, mailService, prisma, auditService, password, user };
   }
 
   it('returns the verification code in development', async () => {
@@ -76,5 +80,39 @@ describe('AuthService login challenge', () => {
     });
 
     expect(result).not.toHaveProperty('debugCode');
+  });
+
+  it('keeps the development code available when mail delivery fails', async () => {
+    const { service, mailService, password, user } = createService('development');
+    mailService.send.mockResolvedValue({
+      delivered: false,
+      skipped: false,
+      statusCode: 400,
+      error: 'Sender not validated',
+    });
+
+    const result = await service.login({ email: user.email, password });
+
+    expect(result).toMatchObject({ requiresTwoFactor: true });
+    expect(result).toHaveProperty('debugCode');
+  });
+
+  it('reports a clear error in production when the code cannot be delivered', async () => {
+    const { service, mailService, prisma, auditService, password, user } = createService('production');
+    mailService.send.mockResolvedValue({
+      delivered: false,
+      skipped: false,
+      statusCode: 400,
+      error: 'Sender not validated',
+    });
+
+    await expect(service.login({ email: user.email, password })).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+
+    expect(prisma.loginChallenge.delete).toHaveBeenCalledWith({ where: { id: 'challenge-1' } });
+    expect(auditService.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'LOGIN_CHALLENGE_DELIVERY_FAILED' }),
+    );
   });
 });

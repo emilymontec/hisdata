@@ -72,7 +72,7 @@ export function ProfilePage() {
         eyebrow="General"
         eyebrowIcon="users"
         title="Mi perfil"
-        description="Gestiona tus datos personales y tu contraseña en H.I.S.DATA."
+        description="Gestiona tus datos personales y tu contraseña en HISDATA."
       />
 
       <div className="profile-layout">
