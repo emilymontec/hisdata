@@ -39,6 +39,28 @@ function describeFailure(error: unknown): string {
   );
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Convierte un cuerpo en texto plano a HTML conservando los saltos de línea (en HTML los
+ * "\n" se colapsan) y convirtiendo las URLs en enlaces clicables. Se escapa el contenido
+ * para no romper el HTML ni permitir inyección.
+ */
+function renderTextAsHtml(text: string): string {
+  const linked = escapeHtml(text).replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1">$1</a>',
+  );
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937">${linked.replace(/\r?\n/g, '<br>')}</div>`;
+}
+
 /**
  * Envío transaccional de correo vía SMTP (nodemailer), usado por:
  *  - Restablecimiento de contraseña (auth.service.ts)
@@ -74,6 +96,12 @@ export class MailService {
             port,
             secure: port === 465,
             auth: { user, pass },
+            // Timeouts explícitos: sin ellos, un servidor de correo que no responde deja
+            // colgada la petición HTTP (login con 2FA, recuperación de contraseña, etc.)
+            // hasta que el navegador la corta y muestra "no se pudo conectar con el servidor".
+            connectionTimeout: 10_000,
+            greetingTimeout: 10_000,
+            socketTimeout: 15_000,
           })
         : null;
 
@@ -86,6 +114,17 @@ export class MailService {
       this.logger.warn(
         'MAIL_FROM_EMAIL no está definido: los correos transaccionales no se enviarán realmente.',
       );
+    } else {
+      this.logger.log(`Correo SMTP configurado (${host}:${port}) — remitente: ${this.fromEmail}.`);
+
+      // Comprobación de conectividad no bloqueante: deja en el log si las credenciales SMTP
+      // funcionan, para detectar configuraciones inválidas sin afectar el arranque del API.
+      void this.transporter
+        .verify()
+        .then(() => this.logger.log('Conexión SMTP verificada correctamente.'))
+        .catch((error: unknown) =>
+          this.logger.warn(`No se pudo verificar la conexión SMTP: ${describeFailure(error)}.`),
+        );
     }
   }
 
@@ -112,7 +151,7 @@ export class MailService {
         to: input.toName ? { name: input.toName, address: input.to } : input.to,
         subject: input.subject,
         text: input.textPart,
-        html: input.htmlPart ?? `<p>${input.textPart}</p>`,
+        html: input.htmlPart ?? renderTextAsHtml(input.textPart),
       });
 
       // El servidor SMTP indica explícitamente a qué destinatarios aceptó el mensaje.
