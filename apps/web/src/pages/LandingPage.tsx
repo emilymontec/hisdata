@@ -92,6 +92,58 @@ const AREAS = [
   'Farmacia',
 ];
 
+const STATS: { icon: IconName; value: string; label: string }[] = [
+  { icon: 'layers', value: '19', label: 'Módulos funcionales activos' },
+  { icon: 'users', value: '6', label: 'Perfiles de acceso con permisos propios' },
+  { icon: 'shield', value: '100%', label: 'Operaciones sensibles con auditoría' },
+  { icon: 'activity', value: '1', label: 'Historia clínica por paciente, sin duplicar datos' },
+];
+
+const ABOUT_POINTS: { title: string; text: string }[] = [
+  {
+    title: 'Pensado desde los procesos, no desde el formulario',
+    text: 'Cada módulo sigue el recorrido real del paciente: admisión, atención, apoyo diagnóstico, tratamiento y egreso, en lugar de pantallas aisladas.',
+  },
+  {
+    title: 'Evoluciona por módulos independientes',
+    text: 'La plataforma crece agregando funciones sin reescribir lo existente, preparada para separar servicios si el volumen de la institución lo requiere.',
+  },
+  {
+    title: 'Transparente sobre sus límites',
+    text: 'Las funciones que dependen de equipos médicos, catálogos oficiales o definiciones regulatorias se documentan como tal; no se simulan resultados clínicos.',
+  },
+];
+
+const FAQS: { question: string; answer: string }[] = [
+  {
+    question: '¿HISDATA reemplaza el criterio del personal de salud?',
+    answer:
+      'No. HISDATA organiza y centraliza la información para que esté disponible donde se necesita; las decisiones clínicas siguen siendo responsabilidad del profesional de salud a cargo.',
+  },
+  {
+    question: '¿El sistema se conecta con equipos de laboratorio o de imágenes?',
+    answer:
+      'La integración directa con analizadores de laboratorio, equipos PACS/DICOM u otro hardware médico depende de contratos y protocolos propios de cada fabricante, y se habilita institución por institución.',
+  },
+  {
+    question: '¿Qué pasa con los módulos de facturación o portal del paciente?',
+    answer:
+      'Están fuera del alcance de esta versión porque dependen de reglas tarifarias, contables o normativas que deben aprobarse antes de implementarse. El detalle está en la documentación de decisiones pendientes del proyecto.',
+  },
+  {
+    question: '¿Cómo se protege la información de los pacientes?',
+    answer:
+      'Mediante control de acceso por rol validado en el servidor, segundo factor de autenticación para perfiles sensibles y registro de auditoría sobre consultas y cambios a información clínica.',
+  },
+];
+
+const CONTACT_CHANNELS: { icon: IconName; label: string; value: string }[] = [
+  { icon: 'mail', label: 'Soporte funcional', value: 'soporte@hisdata.example' },
+  { icon: 'phone', label: 'Mesa de ayuda institucional', value: 'Ext. 1800 (horario hábil)' },
+  { icon: 'clock', label: 'Horario de atención', value: 'Lunes a sábado, 7:00–19:00' },
+  { icon: 'map-pin', label: 'Implementación', value: 'Por institución, en sitio o en la nube' },
+];
+
 export function LandingPage() {
   return (
     <div className="landing">
@@ -104,6 +156,7 @@ export function LandingPage() {
             <a href="#plataforma">Plataforma</a>
             <a href="#modulos">Módulos</a>
             <a href="#seguridad">Seguridad</a>
+            <a href="#contacto">Contacto</a>
             <Link to="/login" className="landing-nav-login">
               Iniciar sesión
             </Link>
@@ -204,6 +257,18 @@ export function LandingPage() {
           </ul>
         </section>
 
+        <section className="landing-stats" aria-label="HISDATA en cifras">
+          {STATS.map((stat) => (
+            <div key={stat.label} className="landing-stat">
+              <span className="landing-stat-icon">
+                <Icon name={stat.icon} size={18} />
+              </span>
+              <strong>{stat.value}</strong>
+              <span>{stat.label}</span>
+            </div>
+          ))}
+        </section>
+
         <section className="landing-band-dark" id="flujo">
           <div className="landing-band-inner">
             <p className="landing-eyebrow landing-eyebrow-inverse">Un sistema conectado</p>
@@ -237,6 +302,26 @@ export function LandingPage() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="landing-about" id="plataforma-info">
+          <div className="landing-about-copy">
+            <p className="landing-eyebrow">Sobre la plataforma</p>
+            <h2>Un sistema construido para la operación hospitalaria real</h2>
+            <p className="landing-section-lead">
+              HISDATA nace para instituciones que necesitan dejar de sostener su operación en
+              hojas sueltas y sistemas desconectados, sin prometer automatizar decisiones
+              clínicas que corresponden al personal de salud.
+            </p>
+          </div>
+          <div className="landing-about-grid">
+            {ABOUT_POINTS.map((point) => (
+              <article key={point.title} className="landing-about-item">
+                <h3>{point.title}</h3>
+                <p>{point.text}</p>
+              </article>
+            ))}
           </div>
         </section>
 
@@ -303,6 +388,48 @@ export function LandingPage() {
           </div>
         </section>
 
+        <section className="landing-faq" id="preguntas">
+          <div className="landing-section-head">
+            <p className="landing-eyebrow">Preguntas frecuentes</p>
+            <h2>Antes de empezar</h2>
+          </div>
+          <div className="landing-faq-list">
+            {FAQS.map((item) => (
+              <details key={item.question} className="landing-faq-item">
+                <summary>
+                  {item.question}
+                  <Icon name="chevron-down" size={16} />
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-contact" id="contacto">
+          <div className="landing-section-head">
+            <p className="landing-eyebrow">Contacto</p>
+            <h2>Hablemos de tu institución</h2>
+            <p className="landing-section-lead">
+              Cada implementación se configura según los servicios, roles y volumen de la
+              institución. Escríbenos para resolver dudas funcionales o técnicas.
+            </p>
+          </div>
+          <div className="landing-contact-grid">
+            {CONTACT_CHANNELS.map((channel) => (
+              <div key={channel.label} className="landing-contact-item">
+                <span className="landing-contact-icon">
+                  <Icon name={channel.icon} size={18} />
+                </span>
+                <div>
+                  <strong>{channel.label}</strong>
+                  <span>{channel.value}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className="landing-cta">
           <h2>Continúa donde quedó la atención.</h2>
           <p>
@@ -337,6 +464,12 @@ export function LandingPage() {
               </li>
               <li>
                 <a href="#seguridad">Seguridad</a>
+              </li>
+              <li>
+                <a href="#preguntas">Preguntas frecuentes</a>
+              </li>
+              <li>
+                <a href="#contacto">Contacto</a>
               </li>
             </ul>
           </div>

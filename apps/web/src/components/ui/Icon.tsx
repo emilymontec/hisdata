@@ -33,7 +33,13 @@ export type IconName =
   | 'alert-triangle'
   | 'alert-circle'
   | 'check-circle'
-  | 'inbox';
+  | 'inbox'
+  | 'clock'
+  | 'map-pin'
+  | 'mail'
+  | 'phone'
+  | 'activity'
+  | 'layers';
 
 const paths: Record<IconName, JSX.Element> = {
   home: (
@@ -178,6 +184,34 @@ const paths: Record<IconName, JSX.Element> = {
     <>
       <path d="M3.3 12.8h4.9l1.6 2.6h4.4l1.6-2.6h4.9" />
       <path d="M5.7 6.2h12.6l2 6.6v6.1a1.4 1.4 0 0 1-1.4 1.4H5.1a1.4 1.4 0 0 1-1.4-1.4v-6.1Z" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.3V12l3.2 2" />
+    </>
+  ),
+  'map-pin': (
+    <>
+      <path d="M12 21.2s7-6.3 7-11.7a7 7 0 0 0-14 0c0 5.4 7 11.7 7 11.7Z" />
+      <circle cx="12" cy="9.5" r="2.4" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3.3" y="5.3" width="17.4" height="13.4" rx="1.8" />
+      <path d="m4 6.5 8 6.5 8-6.5" />
+    </>
+  ),
+  phone: (
+    <path d="M6.6 3.8h2.9l1.3 4-2 1.5a11.5 11.5 0 0 0 5.9 5.9l1.5-2 4 1.3v2.9a1.6 1.6 0 0 1-1.7 1.6A16.6 16.6 0 0 1 5 5.5a1.6 1.6 0 0 1 1.6-1.7Z" />
+  ),
+  activity: <path d="M3 12h4l2.2-7 4.4 14 2.2-7H21" />,
+  layers: (
+    <>
+      <path d="m12 3 8.5 4.4L12 11.8 3.5 7.4 12 3Z" />
+      <path d="m3.5 12 8.5 4.4 8.5-4.4M3.5 16.6 12 21l8.5-4.4" />
     </>
   ),
 };
